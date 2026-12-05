@@ -1,0 +1,32 @@
+# ---- B4X build output ----
+B4A/Objects/
+B4J/Objects/
+B4i/Objects/
+
+# ---- B4X IDE files ----
+**/AutoBackups/
+*.meta
+*.b4a.meta
+*.b4j.meta
+*.b4i.meta
+
+# ---- Exported projects (Export B4XPages macro) ----
+*.zip
+
+# ---- Signing keys (never commit) ----
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# ---- APK / builds ----
+*.apk
+*.aab
+*.jar
+
+# ---- OS / editors ----
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

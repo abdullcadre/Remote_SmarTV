@@ -1,0 +1,66 @@
+﻿AppType=JavaFX
+Build1=Default,com.abdullcadre.smarttvremote
+Group=Default Group
+Library1=jcore
+Library2=jfx
+Library3=b4xpages
+Library4=javaobject
+Module1=|relative|..\B4XMainPage
+Module2=|relative|..\AdbClient
+Module3=|relative|..\TvDiscovery
+Module4=|relative|..\TvStateParser
+Module5=|relative|..\KeyCodes
+Module6=|relative|..\RemoteButton
+Module7=|relative|..\Theme
+Module8=|relative|..\Lang
+Module9=|relative|..\TvStore
+Module10=|relative|..\SystemBars
+NumberOfFiles=0
+NumberOfLibraries=4
+NumberOfModules=10
+Version=8.31
+@EndOfDesignText@
+#Region Project Attributes 
+	#MainFormWidth: 400
+	#MainFormHeight: 820 
+#End Region
+
+Sub Process_Globals
+	Private fx As JFX
+	Private MainForm As Form
+End Sub
+
+Sub AppStart (Form1 As Form, Args() As String)
+	MainForm = Form1
+	MainForm.Show
+	Dim PagesManager As B4XPagesManager
+	PagesManager.Initialize(MainForm)
+End Sub
+
+'Return true to allow the OS default exceptions handler to handle the uncaught exception.
+Sub Application_Error (Error As Exception, StackTrace As String) As Boolean
+	Return True
+End Sub
+
+'Template version: B4J-1.1
+#Region Delegates
+Sub MainForm_FocusChanged (HasFocus As Boolean)
+	B4XPages.Delegate.MainForm_FocusChanged(HasFocus)
+End Sub
+
+Sub MainForm_Resize (Width As Double, Height As Double)
+	B4XPages.Delegate.MainForm_Resize(Width, Height)
+End Sub
+
+Sub MainForm_Closed
+	B4XPages.Delegate.MainForm_Closed
+End Sub
+
+Sub MainForm_CloseRequest (EventData As Event)
+	B4XPages.Delegate.MainForm_CloseRequest(EventData)
+End Sub
+
+Public Sub MainForm_IconifiedChanged (Iconified As Boolean)
+	B4XPages.Delegate.MainForm_IconifiedChanged(Iconified)
+End Sub
+#End Region

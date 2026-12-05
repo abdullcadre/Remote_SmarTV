@@ -1,2 +1,17 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# B4X source files are edited on Windows: keep CRLF in the working copy
+*.bas text eol=crlf
+*.b4a text eol=crlf
+*.b4j text eol=crlf
+*.b4i text eol=crlf
+*.bat text eol=crlf
+
+# B4X layouts and binary assets
+*.bal binary
+*.bjl binary
+*.bil binary
+*.png binary
+*.jpg binary
+*.ttf binary
