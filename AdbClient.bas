@@ -15,7 +15,7 @@ Version=9.85
 '  adb.Initialize(Me, "Tv")
 '  adb.Connect("192.168.1.132", adb.DEFAULT_PORT, xui.DefaultFolder)
 '  Sub Tv_Connected
-'      adb.SendKey(KeyCodes.DPAD_RIGHT)
+'      adb.SendKey(TvKeys.DPAD_RIGHT)
 '  End Sub
 #Event: Connected
 #Event: Error (Message As String)

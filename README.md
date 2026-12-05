@@ -66,7 +66,7 @@ Remote_SmarTV/
 ├── TvDiscovery.bas           Finds TVs: port scan of the /24 subnet + SSDP names
 ├── TvStateParser.bas         Parses mute / playback / volume / power from dumpsys
 ├── RemoteButton.bas          Rounded button with ripple and haptic feedback
-├── KeyCodes.bas              Android KeyEvent codes
+├── TvKeys.bas              Android KeyEvent codes
 ├── Theme.bas                 Colour palette
 ├── Lang.bas                  UI texts (en, pt)
 ├── TvStore.bas               Remembers the last TV
@@ -90,7 +90,7 @@ adb.Initialize(Me, "Tv")
 adb.Connect("192.168.1.132", adb.DEFAULT_PORT, xui.DefaultFolder) 'key pair is stored in this folder
 
 Private Sub Tv_Connected
-    adb.SendKey(KeyCodes.DPAD_RIGHT)
+    adb.SendKey(TvKeys.DPAD_RIGHT)
     adb.TypeText("hello world")
     adb.LaunchApp("com.google.android.youtube.tv")
     adb.Query("getprop ro.product.model", "model")
@@ -155,7 +155,7 @@ End Sub
 | `socket failed: EPERM` | The `INTERNET` permission is missing from the manifest. |
 | Name shows "Android TV" | The `usesCleartextTraffic` attribute is missing, or the TV has no UPnP service. |
 | "The TV refused the authorization" | Accept the dialog on the TV, or revoke USB debugging authorizations on the TV and try again. |
-| A button does nothing | Some TVs ignore certain key codes (e.g. SETUP, SOURCE). Change the code in `B4XMainPage.BuildRemote` / `KeyCodes`. |
+| A button does nothing | Some TVs ignore certain key codes (e.g. SETUP, SOURCE). Change the code in `B4XMainPage.BuildRemote` / `TvKeys`. |
 | Icons don't follow the TV state | The `dumpsys` format varies between Android versions — adjust `TvStateParser`. |
 
 ## Security note

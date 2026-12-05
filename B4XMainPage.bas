@@ -20,7 +20,7 @@ Version=9.85
 '  TvDiscovery    - finds TVs on the network
 '  TvStateParser  - reads mute / playback / volume / power state
 '  RemoteButton   - reusable button with ripple and haptic feedback
-'  KeyCodes, Theme, Lang, TvStore, SystemBars - constants and helpers
+'  TvKeys, Theme, Lang, TvStore, SystemBars - constants and helpers
 
 Sub Class_Globals
 	Private Root As B4XView
@@ -251,7 +251,7 @@ Private Sub BuildRemote (Page As B4XView)
 	Dim icon As Float = 26 * scale
 
 	'--- Top bar: power, connected TV, mute
-	btnPower = AddKey(p, 16, 16, 56, 56, KeyAction(KeyCodes.POWER_BUTTON), False).SetIcon(0xE8AC, icon)
+	btnPower = AddKey(p, 16, 16, 56, 56, KeyAction(TvKeys.POWER_BUTTON), False).SetIcon(0xE8AC, icon)
 
 	Dim chip As RemoteButton = AddKey(p, 84, 16, 192, 56, "picker", False)
 	chipDot = xui.CreatePanel("")
@@ -260,30 +260,30 @@ Private Sub BuildRemote (Page As B4XView)
 	chipName.SetTextAlignment("CENTER", "LEFT")
 	chip.Base.AddView(chipName, S(36), 0, chip.Base.Width - S(46), chip.Base.Height)
 
-	btnMute = AddKey(p, 288, 16, 56, 56, KeyAction(KeyCodes.VOLUME_MUTE), False).SetIcon(0xE050, icon)
+	btnMute = AddKey(p, 288, 16, 56, 56, KeyAction(TvKeys.VOLUME_MUTE), False).SetIcon(0xE050, icon)
 
 	'--- D-pad area with the corner keys
 	dpadPanel = xui.CreatePanel("")
 	p.AddView(dpadPanel, 0, S(90), S(360), S(250))
-	AddCornerKey(dpadPanel, 16, 6, "SETUP", KeyCodes.SETTINGS)
-	AddCornerKey(dpadPanel, 284, 6, "SOURCE", KeyCodes.TV_INPUT)
-	AddCornerKey(dpadPanel, 16, 184, "EXIT", KeyCodes.ESCAPE)
-	AddCornerKey(dpadPanel, 284, 184, "CH-LIST", KeyCodes.GUIDE)
+	AddCornerKey(dpadPanel, 16, 6, "SETUP", TvKeys.SETTINGS)
+	AddCornerKey(dpadPanel, 284, 6, "SOURCE", TvKeys.TV_INPUT)
+	AddCornerKey(dpadPanel, 16, 184, "EXIT", TvKeys.ESCAPE)
+	AddCornerKey(dpadPanel, 284, 184, "CH-LIST", TvKeys.GUIDE)
 
 	Dim ring As B4XView = AddSurface(dpadPanel, S(65), S(5), S(230), S(230))
-	AddKey(ring, 80, 4, 70, 66, KeyAction(KeyCodes.DPAD_UP), True).SetIcon(0xE316, icon)
-	AddKey(ring, 80, 160, 70, 66, KeyAction(KeyCodes.DPAD_DOWN), True).SetIcon(0xE313, icon)
-	AddKey(ring, 4, 80, 66, 70, KeyAction(KeyCodes.DPAD_LEFT), True).SetIcon(0xE314, icon)
-	AddKey(ring, 160, 80, 66, 70, KeyAction(KeyCodes.DPAD_RIGHT), True).SetIcon(0xE315, icon)
-	AddKey(ring, 67, 67, 96, 96, KeyAction(KeyCodes.DPAD_CENTER), False).SetCaption("OK", 22 * scale, True).SetBackground(Theme.SURFACE_DARK)
+	AddKey(ring, 80, 4, 70, 66, KeyAction(TvKeys.DPAD_UP), True).SetIcon(0xE316, icon)
+	AddKey(ring, 80, 160, 70, 66, KeyAction(TvKeys.DPAD_DOWN), True).SetIcon(0xE313, icon)
+	AddKey(ring, 4, 80, 66, 70, KeyAction(TvKeys.DPAD_LEFT), True).SetIcon(0xE314, icon)
+	AddKey(ring, 160, 80, 66, 70, KeyAction(TvKeys.DPAD_RIGHT), True).SetIcon(0xE315, icon)
+	AddKey(ring, 67, 67, 96, 96, KeyAction(TvKeys.DPAD_CENTER), False).SetCaption("OK", 22 * scale, True).SetBackground(Theme.SURFACE_DARK)
 
 	'--- Numeric keypad (alternates with the D-pad)
 	numPadPanel = xui.CreatePanel("")
 	p.AddView(numPadPanel, 0, S(90), S(360), S(250))
 	Dim labels() As String = Array As String("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")
-	Dim codes() As Int = Array As Int(KeyCodes.Digit(1), KeyCodes.Digit(2), KeyCodes.Digit(3), _
-		KeyCodes.Digit(4), KeyCodes.Digit(5), KeyCodes.Digit(6), KeyCodes.Digit(7), KeyCodes.Digit(8), _
-		KeyCodes.Digit(9), KeyCodes.DEL, KeyCodes.Digit(0), KeyCodes.DPAD_CENTER)
+	Dim codes() As Int = Array As Int(TvKeys.Digit(1), TvKeys.Digit(2), TvKeys.Digit(3), _
+		TvKeys.Digit(4), TvKeys.Digit(5), TvKeys.Digit(6), TvKeys.Digit(7), TvKeys.Digit(8), _
+		TvKeys.Digit(9), TvKeys.DEL, TvKeys.Digit(0), TvKeys.DPAD_CENTER)
 	For i = 0 To 11
 		Dim col As Int = i Mod 3
 		Dim row As Int = Floor(i / 3)
@@ -297,19 +297,19 @@ Private Sub BuildRemote (Page As B4XView)
 
 	'--- Volume, home, play/pause, back, channels
 	Dim vol As B4XView = AddSurface(p, S(40), S(410), S(64), S(170))
-	AddKey(vol, 0, 0, 64, 60, KeyAction(KeyCodes.VOLUME_UP), True).SetIcon(0xE145, icon)
+	AddKey(vol, 0, 0, 64, 60, KeyAction(TvKeys.VOLUME_UP), True).SetIcon(0xE145, icon)
 	lblVolume = NewLabel(Tr("vol"), 12 * scale, True, Theme.MUTED)
 	vol.AddView(lblVolume, 0, S(60), S(64), S(50))
-	AddKey(vol, 0, 110, 64, 60, KeyAction(KeyCodes.VOLUME_DOWN), True).SetIcon(0xE15B, icon)
+	AddKey(vol, 0, 110, 64, 60, KeyAction(TvKeys.VOLUME_DOWN), True).SetIcon(0xE15B, icon)
 
-	AddKey(p, 118, 410, 56, 56, KeyAction(KeyCodes.HOME), False).SetIcon(0xE88A, icon)
-	btnPlay = AddKey(p, 186, 410, 56, 56, KeyAction(KeyCodes.MEDIA_PLAY_PAUSE), False).SetIcon(0xE037, icon)
-	AddKey(p, 118, 500, 124, 70, KeyAction(KeyCodes.BACK), False).SetIcon(0xE166, icon)
+	AddKey(p, 118, 410, 56, 56, KeyAction(TvKeys.HOME), False).SetIcon(0xE88A, icon)
+	btnPlay = AddKey(p, 186, 410, 56, 56, KeyAction(TvKeys.MEDIA_PLAY_PAUSE), False).SetIcon(0xE037, icon)
+	AddKey(p, 118, 500, 124, 70, KeyAction(TvKeys.BACK), False).SetIcon(0xE166, icon)
 
 	Dim ch As B4XView = AddSurface(p, S(256), S(410), S(64), S(170))
-	AddKey(ch, 0, 0, 64, 60, KeyAction(KeyCodes.CHANNEL_UP), True).SetIcon(0xE316, icon)
+	AddKey(ch, 0, 0, 64, 60, KeyAction(TvKeys.CHANNEL_UP), True).SetIcon(0xE316, icon)
 	ch.AddView(NewLabel(Tr("ch"), 12 * scale, True, Theme.MUTED), 0, S(60), S(64), S(50))
-	AddKey(ch, 0, 110, 64, 60, KeyAction(KeyCodes.CHANNEL_DOWN), True).SetIcon(0xE313, icon)
+	AddKey(ch, 0, 110, 64, 60, KeyAction(TvKeys.CHANNEL_DOWN), True).SetIcon(0xE313, icon)
 
 	'--- App shortcuts
 	AddKey(p, 16, 600, 104, 50, "app:" & PKG_YOUTUBE, False).SetCaption("YouTube", 14 * scale, True).SetTextColor(Theme.YOUTUBE)
@@ -357,9 +357,9 @@ Private Sub BuildTouchPad (Page As B4XView)
 
 	Dim bw As Int = (w - 32dip - 24dip) / 3
 	Dim by As Int = h - 76dip
-	NewButton(Page, 16dip, by, bw, 60dip, KeyAction(KeyCodes.BACK), False).SetIcon(0xE166, 26)
-	NewButton(Page, 16dip + bw + 12dip, by, bw, 60dip, KeyAction(KeyCodes.HOME), False).SetIcon(0xE88A, 26)
-	NewButton(Page, 16dip + 2 * (bw + 12dip), by, bw, 60dip, KeyAction(KeyCodes.MENU), False).SetIcon(0xE5D2, 26)
+	NewButton(Page, 16dip, by, bw, 60dip, KeyAction(TvKeys.BACK), False).SetIcon(0xE166, 26)
+	NewButton(Page, 16dip + bw + 12dip, by, bw, 60dip, KeyAction(TvKeys.HOME), False).SetIcon(0xE88A, 26)
+	NewButton(Page, 16dip + 2 * (bw + 12dip), by, bw, 60dip, KeyAction(TvKeys.MENU), False).SetIcon(0xE5D2, 26)
 End Sub
 
 'Swipe = D-pad direction (repeats while moving), tap = OK, long press = Back.
@@ -379,9 +379,9 @@ Private Sub TouchPad_Touch (Action As Int, X As Float, Y As Float)
 			Dim dy As Float = Y - touchY
 			If Abs(dx) > threshold Or Abs(dy) > threshold Then
 				If Abs(dx) > Abs(dy) Then
-					If dx > 0 Then SendKey(KeyCodes.DPAD_RIGHT) Else SendKey(KeyCodes.DPAD_LEFT)
+					If dx > 0 Then SendKey(TvKeys.DPAD_RIGHT) Else SendKey(TvKeys.DPAD_LEFT)
 				Else
-					If dy > 0 Then SendKey(KeyCodes.DPAD_DOWN) Else SendKey(KeyCodes.DPAD_UP)
+					If dy > 0 Then SendKey(TvKeys.DPAD_DOWN) Else SendKey(TvKeys.DPAD_UP)
 				End If
 				Vibrate(touchPad)
 				touchX = X
@@ -392,7 +392,7 @@ Private Sub TouchPad_Touch (Action As Int, X As Float, Y As Float)
 			touchDot.SetVisibleAnimated(200, False)
 			If touchMoved = False Then
 				Vibrate(touchPad)
-				If DateTime.Now - touchDownTime > 600 Then SendKey(KeyCodes.BACK) Else SendKey(KeyCodes.DPAD_CENTER)
+				If DateTime.Now - touchDownTime > 600 Then SendKey(TvKeys.BACK) Else SendKey(TvKeys.DPAD_CENTER)
 			End If
 	End Select
 End Sub
@@ -415,9 +415,9 @@ Private Sub BuildKeyboard (Page As B4XView)
 	Page.AddView(hint, 20dip, 128dip, w - 40dip, 44dip)
 
 	Dim bw As Int = (w - 32dip - 24dip) / 3
-	NewButton(Page, 16dip, 182dip, bw, 60dip, KeyAction(KeyCodes.DEL), False).SetIcon(0xE14A, 26)
-	NewButton(Page, 16dip + bw + 12dip, 182dip, bw, 60dip, KeyAction(KeyCodes.SPACE), False).SetCaption(Tr("space"), 15, True)
-	NewButton(Page, 16dip + 2 * (bw + 12dip), 182dip, bw, 60dip, KeyAction(KeyCodes.ENTER), False).SetIcon(0xE31B, 26)
+	NewButton(Page, 16dip, 182dip, bw, 60dip, KeyAction(TvKeys.DEL), False).SetIcon(0xE14A, 26)
+	NewButton(Page, 16dip + bw + 12dip, 182dip, bw, 60dip, KeyAction(TvKeys.SPACE), False).SetCaption(Tr("space"), 15, True)
+	NewButton(Page, 16dip + 2 * (bw + 12dip), 182dip, bw, 60dip, KeyAction(TvKeys.ENTER), False).SetIcon(0xE31B, 26)
 
 	Dim show As RemoteButton = NewButton(Page, 16dip, 256dip, w - 32dip, 56dip, "keyboard:show", False)
 	show.SetBackground(Theme.ACCENT).SetCaption(Tr("open_keyboard"), 15, True).SetTextColor(xui.Color_White)
@@ -430,12 +430,12 @@ End Sub
 
 #If B4A
 Private Sub KeyboardText_EnterPressed
-	SendKey(KeyCodes.ENTER)
+	SendKey(TvKeys.ENTER)
 	ClearKeyboardText
 End Sub
 #Else
 Private Sub KeyboardText_Action
-	SendKey(KeyCodes.ENTER)
+	SendKey(TvKeys.ENTER)
 	ClearKeyboardText
 End Sub
 #End If
@@ -452,7 +452,7 @@ Private Sub TypeDifference (Old As String, New As String)
 	cmd.Initialize
 	For i = 1 To Old.Length - same
 		If cmd.Length > 0 Then cmd.Append("; ")
-		cmd.Append("input keyevent ").Append(KeyCodes.DEL)
+		cmd.Append("input keyevent ").Append(TvKeys.DEL)
 	Next
 	Dim added As String = New.SubString(same)
 	If added.Length > 0 Then
@@ -838,17 +838,17 @@ End Sub
 'Updates the icon immediately and confirms with the TV shortly after.
 Private Sub AfterKey (Code As Int)
 	If adb.IsConnected = False Then Return
-	'Note: code module constants cannot be used in Select Case, so If is used here.
-	If Code = KeyCodes.VOLUME_MUTE Then
+	'Note: module constants are compared with If (clearer than Select Case here).
+	If Code = TvKeys.VOLUME_MUTE Then
 		If tvState.Muted = 1 Then tvState.Muted = 0 Else tvState.Muted = 1
-	Else If Code = KeyCodes.MEDIA_PLAY_PAUSE Then
+	Else If Code = TvKeys.MEDIA_PLAY_PAUSE Then
 		If tvState.Playing = 1 Then tvState.Playing = 0 Else tvState.Playing = 1
-	Else If Code = KeyCodes.VOLUME_UP Or Code = KeyCodes.VOLUME_DOWN Then
+	Else If Code = TvKeys.VOLUME_UP Or Code = TvKeys.VOLUME_DOWN Then
 		tvState.Muted = 0
 		If tvState.Volume >= 0 Then
-			If Code = KeyCodes.VOLUME_UP Then tvState.Volume = tvState.Volume + 1 Else tvState.Volume = Max(0, tvState.Volume - 1)
+			If Code = TvKeys.VOLUME_UP Then tvState.Volume = tvState.Volume + 1 Else tvState.Volume = Max(0, tvState.Volume - 1)
 		End If
-	Else If Code = KeyCodes.POWER_BUTTON Then
+	Else If Code = TvKeys.POWER_BUTTON Then
 		If tvState.Awake = 1 Then tvState.Awake = 0 Else tvState.Awake = 1
 	Else
 		Return
