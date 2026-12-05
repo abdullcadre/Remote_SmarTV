@@ -838,21 +838,21 @@ End Sub
 'Updates the icon immediately and confirms with the TV shortly after.
 Private Sub AfterKey (Code As Int)
 	If adb.IsConnected = False Then Return
-	Select Code
-		Case KeyCodes.VOLUME_MUTE
-			If tvState.Muted = 1 Then tvState.Muted = 0 Else tvState.Muted = 1
-		Case KeyCodes.MEDIA_PLAY_PAUSE
-			If tvState.Playing = 1 Then tvState.Playing = 0 Else tvState.Playing = 1
-		Case KeyCodes.VOLUME_UP, KeyCodes.VOLUME_DOWN
-			tvState.Muted = 0
-			If tvState.Volume >= 0 Then
-				If Code = KeyCodes.VOLUME_UP Then tvState.Volume = tvState.Volume + 1 Else tvState.Volume = Max(0, tvState.Volume - 1)
-			End If
-		Case KeyCodes.POWER_BUTTON
-			If tvState.Awake = 1 Then tvState.Awake = 0 Else tvState.Awake = 1
-		Case Else
-			Return
-	End Select
+	'Note: code module constants cannot be used in Select Case, so If is used here.
+	If Code = KeyCodes.VOLUME_MUTE Then
+		If tvState.Muted = 1 Then tvState.Muted = 0 Else tvState.Muted = 1
+	Else If Code = KeyCodes.MEDIA_PLAY_PAUSE Then
+		If tvState.Playing = 1 Then tvState.Playing = 0 Else tvState.Playing = 1
+	Else If Code = KeyCodes.VOLUME_UP Or Code = KeyCodes.VOLUME_DOWN Then
+		tvState.Muted = 0
+		If tvState.Volume >= 0 Then
+			If Code = KeyCodes.VOLUME_UP Then tvState.Volume = tvState.Volume + 1 Else tvState.Volume = Max(0, tvState.Volume - 1)
+		End If
+	Else If Code = KeyCodes.POWER_BUTTON Then
+		If tvState.Awake = 1 Then tvState.Awake = 0 Else tvState.Awake = 1
+	Else
+		Return
+	End If
 	UpdateStateIcons
 	Sleep(700)
 	stateQuerySince = 0
