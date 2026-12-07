@@ -5,24 +5,26 @@ Library1=jcore
 Library2=jfx
 Library3=b4xpages
 Library4=javaobject
+Library5=jshell
 Module1=|relative|..\B4XMainPage
-Module2=|relative|..\AdbClient
-Module3=|relative|..\TvDiscovery
-Module4=|relative|..\TvStateParser
-Module5=|relative|..\TvKeys
-Module6=|relative|..\RemoteButton
-Module7=|relative|..\Theme
-Module8=|relative|..\Lang
-Module9=|relative|..\TvStore
-Module10=|relative|..\SystemBars
+Module2=|relative|..\DesktopApp
+Module3=|relative|..\AdbClient
+Module4=|relative|..\TvDiscovery
+Module5=|relative|..\TvStateParser
+Module6=|relative|..\TvKeys
+Module7=|relative|..\RemoteButton
+Module8=|relative|..\Theme
+Module9=|relative|..\Lang
+Module10=|relative|..\TvStore
+Module11=|relative|..\SystemBars
 NumberOfFiles=0
-NumberOfLibraries=4
-NumberOfModules=10
-Version=8.31
+NumberOfLibraries=5
+NumberOfModules=11
+Version=10.7
 @EndOfDesignText@
 #Region Project Attributes 
-	#MainFormWidth: 400
-	#MainFormHeight: 820 
+	#MainFormWidth: 1180
+	#MainFormHeight: 760 
 #End Region
 
 Sub Process_Globals

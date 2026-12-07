@@ -4,19 +4,27 @@ ModulesStructureVersion=1
 Type=StaticCode
 Version=9.85
 @EndOfDesignText@
-'Lang - user interface texts in English and Portuguese (pt-PT).
-'The language follows the device language. To add a language, create a LoadXxx sub
-'with the same keys and call it in Load.
+'Lang - user interface texts (English and Portuguese pt-PT).
+'By default the app follows the device language; the user can choose another one
+'(saved with TvStore). To add a language: create a LoadXxx sub with the same keys,
+'add its code to SupportedLanguages and call it in Load.
 
 Sub Process_Globals
 	Private texts As Map
+	Public Const AUTO As String = "auto"
+	Private Const SETTING_KEY As String = "language"
 End Sub
 
-'Loads the texts for the device language. Called automatically on first use.
+'Language codes the user can choose ("auto" = device language).
+Public Sub SupportedLanguages As List
+	Return Array("auto", "en", "pt")
+End Sub
+
+'Loads the texts for the selected language. Called automatically on first use.
 Public Sub Load
 	texts.Initialize
 	LoadEnglish
-	If DeviceLanguage = "pt" Then LoadPortuguese 'overrides the English texts
+	If CurrentLanguage = "pt" Then LoadPortuguese 'overrides the English texts
 End Sub
 
 'Returns the text for Key (or the key itself if it does not exist).
@@ -34,6 +42,45 @@ Public Sub Format (Key As String, Values() As String) As String
 	Return s
 End Sub
 
+'Language chosen by the user ("auto", "en", "pt").
+Public Sub Preference As String
+	Return TvStore.GetSetting(SETTING_KEY, AUTO)
+End Sub
+
+'Saves the user's choice and reloads the texts. The UI must be rebuilt afterwards.
+Public Sub SetPreference (Code As String)
+	TvStore.SaveSetting(SETTING_KEY, Code)
+	Load
+End Sub
+
+'Next language in the list (used by "cycle" buttons).
+Public Sub NextPreference As String
+	Dim codes As List = SupportedLanguages
+	Dim i As Int = codes.IndexOf(Preference)
+	Return codes.Get((i + 1) Mod codes.Size)
+End Sub
+
+'Language actually used: the preference, or the device language when "auto".
+Public Sub CurrentLanguage As String
+	Dim pref As String = Preference
+	If pref <> AUTO Then Return pref
+	Dim device As String = DeviceLanguage
+	If SupportedLanguages.IndexOf(device) > 0 Then Return device
+	Return "en"
+End Sub
+
+'Display name of a language code.
+Public Sub LanguageName (Code As String) As String
+	Select Code
+		Case "en"
+			Return "English"
+		Case "pt"
+			Return "Português"
+		Case Else
+			Return Get("language_auto")
+	End Select
+End Sub
+
 'Two letter code of the device language, e.g. "en" or "pt".
 Public Sub DeviceLanguage As String
 	Try
@@ -47,87 +94,226 @@ Public Sub DeviceLanguage As String
 End Sub
 
 Private Sub LoadEnglish
-	texts.Put("app_title", "Smart TV Remote")
-	texts.Put("tab_home", "Home")
-	texts.Put("tab_mouse", "Mouse")
-	texts.Put("tab_keyboard", "Keyboard")
-	texts.Put("tab_mirror", "Mirror")
-	texts.Put("choose_tv", "Choose TV")
-	texts.Put("connecting", "Connecting...")
-	texts.Put("picker_title", "Connect to TV")
-	texts.Put("scanning", "Searching for TVs on your Wi-Fi...")
-	texts.Put("no_tv_found", "No TV found. Check the Wi-Fi and that ADB debugging is enabled on the TV.")
-	texts.Put("one_tv_found", "1 TV found. Tap to connect.")
-	texts.Put("many_tvs_found", "{0} TVs found. Tap to connect.")
-	texts.Put("scan_again", "Search again")
-	texts.Put("manual_ip_hint", "Manual IP (e.g. 192.168.1.132)")
-	texts.Put("connect", "Connect")
-	texts.Put("close", "Close")
-	texts.Put("enter_ip", "Type the TV IP address")
-	texts.Put("connecting_to", "Connecting to {0} ({1})...")
-	texts.Put("connected_to", "Connected to {0}")
-	texts.Put("auth_prompt", "On the TV, accept the debugging request (Always allow)")
-	texts.Put("auth_refused", "The TV refused the authorization")
-	texts.Put("connection_lost", "Connection lost (the TV may be off)")
-	texts.Put("cannot_connect", "Could not connect to {0}")
-	texts.Put("not_connected", "Not connected to the TV")
-	texts.Put("default_tv_name", "Android TV")
-	texts.Put("tv_with_ip", "TV {0}")
-	texts.Put("touchpad_title", "Touchpad")
-	texts.Put("touchpad_hint", "Swipe to move" & CRLF & "Tap = OK · Long press = Back")
-	texts.Put("keyboard_title", "Keyboard")
-	texts.Put("keyboard_placeholder", "Type here...")
-	texts.Put("keyboard_hint", "Use your phone keyboard: the text appears on the TV as you type.")
-	texts.Put("open_keyboard", "Open keyboard")
-	texts.Put("space", "Space")
-	texts.Put("mirror_title", "Mirror screen")
-	texts.Put("mirror_loading", "Getting the TV image...")
-	texts.Put("mirror_hint", "Tap or swipe on the image to control the TV.")
-	texts.Put("mirror_connect_first", "Connect to the TV first.")
-	texts.Put("mirror_error", "Could not read the TV screen.")
-	texts.Put("vol", "VOL")
-	texts.Put("ch", "CH")
+	Dim m As Map = texts
+	m.Put("app_title", "Smart TV Remote")
+	m.Put("language", "Language")
+	m.Put("language_auto", "Automatic (device)")
+	'tabs
+	m.Put("tab_home", "Home")
+	m.Put("tab_mouse", "Mouse")
+	m.Put("tab_keyboard", "Keyboard")
+	m.Put("tab_files", "Files")
+	m.Put("tab_mirror", "Mirror")
+	m.Put("tab_apps", "Apps")
+	m.Put("tab_tools", "Tools")
+	'connection
+	m.Put("choose_tv", "Choose TV")
+	m.Put("connecting", "Connecting...")
+	m.Put("picker_title", "Connect to TV")
+	m.Put("devices_title", "TVs on the network")
+	m.Put("scanning", "Searching for TVs on your Wi-Fi...")
+	m.Put("no_tv_found", "No TV found. Check the Wi-Fi and that ADB debugging is enabled on the TV.")
+	m.Put("one_tv_found", "1 TV found. Tap to connect.")
+	m.Put("many_tvs_found", "{0} TVs found. Tap to connect.")
+	m.Put("scan_again", "Search again")
+	m.Put("manual_ip_hint", "Manual IP (e.g. 192.168.1.132)")
+	m.Put("connect", "Connect")
+	m.Put("disconnect", "Disconnect")
+	m.Put("close", "Close")
+	m.Put("enter_ip", "Type the TV IP address")
+	m.Put("connecting_to", "Connecting to {0} ({1})...")
+	m.Put("connected_to", "Connected to {0}")
+	m.Put("auth_prompt", "On the TV, accept the debugging request (Always allow)")
+	m.Put("auth_refused", "The TV refused the authorization")
+	m.Put("connection_lost", "Connection lost (the TV may be off)")
+	m.Put("cannot_connect", "Could not connect to {0}")
+	m.Put("not_connected", "Not connected to the TV")
+	m.Put("default_tv_name", "Android TV")
+	m.Put("tv_with_ip", "TV {0}")
+	m.Put("svc_adb", "ADB")
+	m.Put("svc_adb_tls", "Wireless debugging")
+	m.Put("svc_atv", "Android TV Remote")
+	m.Put("needs_pairing", "This TV only offers {0}, which needs pairing. Pairing will come in the next version - for now enable ADB over network (port 5555) on the TV.")
+	'touchpad / keyboard
+	m.Put("touchpad_title", "Touchpad")
+	m.Put("touchpad_hint", "Swipe to move" & CRLF & "Tap = OK · Long press = Back")
+	m.Put("keyboard_title", "Keyboard")
+	m.Put("keyboard_placeholder", "Type here...")
+	m.Put("keyboard_hint", "Use your phone keyboard: the text appears on the TV as you type.")
+	m.Put("open_keyboard", "Open keyboard")
+	m.Put("space", "Space")
+	m.Put("send_text", "Send text to the TV")
+	m.Put("send", "Send")
+	'mirror
+	m.Put("mirror_title", "Mirror screen")
+	m.Put("mirror_loading", "Getting the TV image...")
+	m.Put("mirror_hint", "Tap or swipe on the image to control the TV.")
+	m.Put("mirror_connect_first", "Connect to the TV first.")
+	m.Put("mirror_error", "Could not read the TV screen.")
+	'files
+	m.Put("files_title", "Files on the TV")
+	m.Put("files_loading", "Loading...")
+	m.Put("files_empty", "Empty folder")
+	m.Put("files_upload", "Send file")
+	m.Put("files_up", "Up")
+	m.Put("files_refresh", "Refresh")
+	m.Put("files_downloading", "Downloading {0}... {1}")
+	m.Put("files_uploading", "Sending {0}... {1}")
+	m.Put("files_saved", "Saved: {0}")
+	m.Put("files_sent", "Sent to the TV: {0}")
+	m.Put("files_failed", "Transfer failed: {0}")
+	m.Put("files_list_failed", "Could not open the folder: {0}")
+	m.Put("files_hint_mobile", "Tap a folder to open it, tap a file to save it on the phone.")
+	m.Put("files_pc", "Computer")
+	m.Put("files_tv", "TV")
+	m.Put("files_to_tv", "Send to TV")
+	m.Put("files_to_pc", "Download")
+	m.Put("files_delete", "Delete")
+	m.Put("files_choose_folder", "Choose folder")
+	m.Put("files_drop_hint", "Drop files here to send them to the TV")
+	m.Put("files_delete_confirm", "Delete {0} from the TV?")
+	'apps
+	m.Put("apps_title", "Apps on the TV")
+	m.Put("apps_show_system", "System apps")
+	m.Put("apps_open", "Open")
+	m.Put("apps_stop", "Force stop")
+	m.Put("apps_uninstall", "Uninstall")
+	m.Put("apps_install", "Install APK")
+	m.Put("apps_installing", "Installing {0}... {1}")
+	m.Put("apps_installed", "Installed: {0}")
+	m.Put("apps_install_failed", "Install failed: {0}")
+	m.Put("apps_uninstall_confirm", "Uninstall {0}?")
+	m.Put("apps_count", "{0} apps")
+	m.Put("apps_drop_hint", "Drop an APK here to install it")
+	'tools
+	m.Put("tools_mirror", "Mirror and control (scrcpy)")
+	m.Put("tools_mirror_hint", "Opens the TV screen in a window. Mouse and keyboard control the TV directly.")
+	m.Put("tools_scrcpy_folder", "scrcpy folder: {0}")
+	m.Put("tools_scrcpy_path", "Uses scrcpy from the PATH")
+	m.Put("tools_choose", "Choose...")
+	m.Put("tools_open_mirror", "Open mirror")
+	m.Put("tools_screen_off", "Turn TV screen off")
+	m.Put("tools_on_top", "Always on top")
+	m.Put("tools_scrcpy_failed", "Could not start scrcpy: {0}")
+	m.Put("tools_screenshot", "Screenshot")
+	m.Put("tools_take_screenshot", "Take screenshot")
+	m.Put("tools_screenshot_saved", "Screenshot saved: {0}")
+	m.Put("tools_record", "Screen recording")
+	m.Put("tools_record_start", "Start recording")
+	m.Put("tools_record_stop", "Stop and save")
+	m.Put("tools_recording", "Recording... (max. 3 minutes)")
+	m.Put("tools_record_saved", "Recording saved: {0}")
+	m.Put("tools_open_folder", "Open folder")
+	m.Put("shortcuts", "Keyboard: arrows = D-pad · Enter = OK · Esc = Back · Home · +/- = volume · M = mute · Space = play/pause")
+	m.Put("vol", "VOL")
+	m.Put("ch", "CH")
 End Sub
 
 Private Sub LoadPortuguese
-	texts.Put("app_title", "Comando Smart TV")
-	texts.Put("tab_home", "Home")
-	texts.Put("tab_mouse", "Rato")
-	texts.Put("tab_keyboard", "Teclado")
-	texts.Put("tab_mirror", "Espelhar")
-	texts.Put("choose_tv", "Escolher TV")
-	texts.Put("connecting", "A ligar...")
-	texts.Put("picker_title", "Ligar à TV")
-	texts.Put("scanning", "A procurar TVs na rede Wi-Fi...")
-	texts.Put("no_tv_found", "Nenhuma TV encontrada. Confirme o Wi-Fi e a depuração ADB na TV.")
-	texts.Put("one_tv_found", "1 TV encontrada. Toque para ligar.")
-	texts.Put("many_tvs_found", "{0} TVs encontradas. Toque para ligar.")
-	texts.Put("scan_again", "Procurar novamente")
-	texts.Put("manual_ip_hint", "IP manual (ex: 192.168.1.132)")
-	texts.Put("connect", "Ligar")
-	texts.Put("close", "Fechar")
-	texts.Put("enter_ip", "Escreva o IP da TV")
-	texts.Put("connecting_to", "A ligar a {0} ({1})...")
-	texts.Put("connected_to", "Ligado a {0}")
-	texts.Put("auth_prompt", "Na TV, aceite o pedido de depuração (Permitir sempre)")
-	texts.Put("auth_refused", "A TV recusou a autorização")
-	texts.Put("connection_lost", "Ligação perdida (a TV pode ter sido desligada)")
-	texts.Put("cannot_connect", "Não foi possível ligar a {0}")
-	texts.Put("not_connected", "Sem ligação à TV")
-	texts.Put("default_tv_name", "TV Android")
-	texts.Put("tv_with_ip", "TV {0}")
-	texts.Put("touchpad_title", "Touchpad")
-	texts.Put("touchpad_hint", "Deslize para mover" & CRLF & "Toque = OK · Toque longo = Voltar")
-	texts.Put("keyboard_title", "Teclado")
-	texts.Put("keyboard_placeholder", "Escreva aqui...")
-	texts.Put("keyboard_hint", "Use o teclado do telemóvel: o texto aparece na TV enquanto escreve.")
-	texts.Put("open_keyboard", "Abrir teclado")
-	texts.Put("space", "Espaço")
-	texts.Put("mirror_title", "Espelhar ecrã")
-	texts.Put("mirror_loading", "A obter imagem da TV...")
-	texts.Put("mirror_hint", "Toque ou deslize na imagem para controlar a TV.")
-	texts.Put("mirror_connect_first", "Ligue-se primeiro à TV.")
-	texts.Put("mirror_error", "Não foi possível ler o ecrã da TV.")
-	texts.Put("vol", "VOL")
-	texts.Put("ch", "CH")
+	Dim m As Map = texts
+	m.Put("app_title", "Comando Smart TV")
+	m.Put("language", "Idioma")
+	m.Put("language_auto", "Automático (dispositivo)")
+	m.Put("tab_home", "Home")
+	m.Put("tab_mouse", "Rato")
+	m.Put("tab_keyboard", "Teclado")
+	m.Put("tab_files", "Ficheiros")
+	m.Put("tab_mirror", "Espelhar")
+	m.Put("tab_apps", "Apps")
+	m.Put("tab_tools", "Ferramentas")
+	m.Put("choose_tv", "Escolher TV")
+	m.Put("connecting", "A ligar...")
+	m.Put("picker_title", "Ligar à TV")
+	m.Put("devices_title", "TVs na rede")
+	m.Put("scanning", "A procurar TVs na rede Wi-Fi...")
+	m.Put("no_tv_found", "Nenhuma TV encontrada. Confirme o Wi-Fi e a depuração ADB na TV.")
+	m.Put("one_tv_found", "1 TV encontrada. Toque para ligar.")
+	m.Put("many_tvs_found", "{0} TVs encontradas. Toque para ligar.")
+	m.Put("scan_again", "Procurar novamente")
+	m.Put("manual_ip_hint", "IP manual (ex: 192.168.1.132)")
+	m.Put("connect", "Ligar")
+	m.Put("disconnect", "Desligar")
+	m.Put("close", "Fechar")
+	m.Put("enter_ip", "Escreva o IP da TV")
+	m.Put("connecting_to", "A ligar a {0} ({1})...")
+	m.Put("connected_to", "Ligado a {0}")
+	m.Put("auth_prompt", "Na TV, aceite o pedido de depuração (Permitir sempre)")
+	m.Put("auth_refused", "A TV recusou a autorização")
+	m.Put("connection_lost", "Ligação perdida (a TV pode ter sido desligada)")
+	m.Put("cannot_connect", "Não foi possível ligar a {0}")
+	m.Put("not_connected", "Sem ligação à TV")
+	m.Put("default_tv_name", "TV Android")
+	m.Put("tv_with_ip", "TV {0}")
+	m.Put("svc_adb", "ADB")
+	m.Put("svc_adb_tls", "Depuração sem fios")
+	m.Put("svc_atv", "Comando Android TV")
+	m.Put("needs_pairing", "Esta TV só oferece {0}, que precisa de emparelhamento. O emparelhamento chega na próxima versão - por agora active o ADB por rede (porta 5555) na TV.")
+	m.Put("touchpad_title", "Touchpad")
+	m.Put("touchpad_hint", "Deslize para mover" & CRLF & "Toque = OK · Toque longo = Voltar")
+	m.Put("keyboard_title", "Teclado")
+	m.Put("keyboard_placeholder", "Escreva aqui...")
+	m.Put("keyboard_hint", "Use o teclado do telemóvel: o texto aparece na TV enquanto escreve.")
+	m.Put("open_keyboard", "Abrir teclado")
+	m.Put("space", "Espaço")
+	m.Put("send_text", "Enviar texto para a TV")
+	m.Put("send", "Enviar")
+	m.Put("mirror_title", "Espelhar ecrã")
+	m.Put("mirror_loading", "A obter imagem da TV...")
+	m.Put("mirror_hint", "Toque ou deslize na imagem para controlar a TV.")
+	m.Put("mirror_connect_first", "Ligue-se primeiro à TV.")
+	m.Put("mirror_error", "Não foi possível ler o ecrã da TV.")
+	m.Put("files_title", "Ficheiros da TV")
+	m.Put("files_loading", "A carregar...")
+	m.Put("files_empty", "Pasta vazia")
+	m.Put("files_upload", "Enviar ficheiro")
+	m.Put("files_up", "Subir")
+	m.Put("files_refresh", "Actualizar")
+	m.Put("files_downloading", "A transferir {0}... {1}")
+	m.Put("files_uploading", "A enviar {0}... {1}")
+	m.Put("files_saved", "Guardado: {0}")
+	m.Put("files_sent", "Enviado para a TV: {0}")
+	m.Put("files_failed", "A transferência falhou: {0}")
+	m.Put("files_list_failed", "Não foi possível abrir a pasta: {0}")
+	m.Put("files_hint_mobile", "Toque numa pasta para a abrir, num ficheiro para o guardar no telemóvel.")
+	m.Put("files_pc", "Computador")
+	m.Put("files_tv", "TV")
+	m.Put("files_to_tv", "Enviar para a TV")
+	m.Put("files_to_pc", "Transferir")
+	m.Put("files_delete", "Apagar")
+	m.Put("files_choose_folder", "Escolher pasta")
+	m.Put("files_drop_hint", "Largue ficheiros aqui para os enviar para a TV")
+	m.Put("files_delete_confirm", "Apagar {0} da TV?")
+	m.Put("apps_title", "Apps da TV")
+	m.Put("apps_show_system", "Apps do sistema")
+	m.Put("apps_open", "Abrir")
+	m.Put("apps_stop", "Forçar paragem")
+	m.Put("apps_uninstall", "Desinstalar")
+	m.Put("apps_install", "Instalar APK")
+	m.Put("apps_installing", "A instalar {0}... {1}")
+	m.Put("apps_installed", "Instalado: {0}")
+	m.Put("apps_install_failed", "A instalação falhou: {0}")
+	m.Put("apps_uninstall_confirm", "Desinstalar {0}?")
+	m.Put("apps_count", "{0} apps")
+	m.Put("apps_drop_hint", "Largue um APK aqui para o instalar")
+	m.Put("tools_mirror", "Espelhar e controlar (scrcpy)")
+	m.Put("tools_mirror_hint", "Abre o ecrã da TV numa janela. O rato e o teclado controlam a TV directamente.")
+	m.Put("tools_scrcpy_folder", "Pasta do scrcpy: {0}")
+	m.Put("tools_scrcpy_path", "Usa o scrcpy do PATH")
+	m.Put("tools_choose", "Escolher...")
+	m.Put("tools_open_mirror", "Abrir espelho")
+	m.Put("tools_screen_off", "Desligar ecrã da TV")
+	m.Put("tools_on_top", "Sempre por cima")
+	m.Put("tools_scrcpy_failed", "Não foi possível abrir o scrcpy: {0}")
+	m.Put("tools_screenshot", "Captura de ecrã")
+	m.Put("tools_take_screenshot", "Capturar ecrã")
+	m.Put("tools_screenshot_saved", "Captura guardada: {0}")
+	m.Put("tools_record", "Gravação do ecrã")
+	m.Put("tools_record_start", "Começar a gravar")
+	m.Put("tools_record_stop", "Parar e guardar")
+	m.Put("tools_recording", "A gravar... (máx. 3 minutos)")
+	m.Put("tools_record_saved", "Gravação guardada: {0}")
+	m.Put("tools_open_folder", "Abrir pasta")
+	m.Put("shortcuts", "Teclado: setas = direccional · Enter = OK · Esc = Voltar · Home · +/- = volume · M = silêncio · Espaço = play/pausa")
+	m.Put("vol", "VOL")
+	m.Put("ch", "CH")
 End Sub
