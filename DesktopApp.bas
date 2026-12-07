@@ -7,6 +7,7 @@ Version=9.85
 'DesktopApp - desktop user interface (B4J only).
 'Sidebar with the TVs found on the network and four sections:
 '  Remote - remote control with keyboard shortcuts and text input
+'  Screen - the TV screen inside the app, controlled with mouse and keyboard (like a remote desktop)
 '  Files  - two panes (computer / TV), transfer with buttons or drag and drop
 '  Apps   - list, open, force stop, uninstall and install APKs (drag and drop)
 '  Tools  - mirror and control with scrcpy, screenshots and screen recording
@@ -46,13 +47,31 @@ Sub Class_Globals
 
 	'Sections
 	Private Const SECTION_REMOTE As Int = 0
-	Private Const SECTION_FILES As Int = 1
-	Private Const SECTION_APPS As Int = 2
-	Private Const SECTION_TOOLS As Int = 3
+	Private Const SECTION_SCREEN As Int = 1
+	Private Const SECTION_FILES As Int = 2
+	Private Const SECTION_APPS As Int = 3
+	Private Const SECTION_TOOLS As Int = 4
+	Private Const SECTION_COUNT As Int = 5
 	Private currentSection As Int
 	Private navBar As B4XView
-	Private navButtons(4) As RemoteButton
-	Private sections(4) As B4XView
+	Private navButtons(5) As RemoteButton
+	Private sections(5) As B4XView
+	Private tvChip As RemoteButton
+	Private tvChipDot, tvChipName As B4XView
+	Private sidebarOpen As Boolean = True
+	Private sideWidth As Int = 270
+
+	'Screen (remote desktop style)
+	Private screenToolbar, screenBox, screenImage, screenPad, screenCursor As B4XView
+	Private lblScreenStatus As B4XView
+	Private screenBusy As Boolean
+	Private screenFrameW, screenFrameH As Int
+	Private screenDownX, screenDownY As Float
+	Private screenDownTime As Long
+	Private screenDragged As Boolean
+	Private screenLastFrame As Long
+	Private screenFps As Float
+	Private shotPending As Boolean
 
 	'Remote
 	Private remoteCluster, remoteSide As B4XView
@@ -78,6 +97,7 @@ Sub Class_Globals
 	Private Const APPS_TAG As String = "apps"
 	Private Const UNINSTALL_TAG As String = "uninstall"
 	Private Const DELETE_TAG As String = "delete"
+	Private Const FILEOP_TAG As String = "fileop"
 	Private appPackages As List
 	Private showSystemApps As Boolean
 	Private lvApps As ListView
@@ -118,11 +138,24 @@ End Sub
 Public Sub Start (Page As Object, RootView As B4XView)
 	mPage = Page
 	Root = RootView
+	FitWindowToScreen
 	BuildUI
 	InstallKeyboardShortcuts
 	Dim last As TvDevice = TvStore.LoadLast
 	If last.Ip <> "" Then Connect(last)
 	StartScan
+End Sub
+
+'Window size and position adapted to the screen (laptops with small screens).
+Private Sub FitWindowToScreen
+	Dim f As Form = GetForm
+	Dim screenW As Double = fx.PrimaryScreen.MaxX - fx.PrimaryScreen.MinX
+	Dim screenH As Double = fx.PrimaryScreen.MaxY - fx.PrimaryScreen.MinY
+	f.SetWindowSizeLimits(900, 560, 10000, 10000)
+	f.WindowWidth = Min(1200, screenW - 40)
+	f.WindowHeight = Min(780, screenH - 40)
+	f.WindowLeft = fx.PrimaryScreen.MinX + (screenW - f.WindowWidth) / 2
+	f.WindowTop = fx.PrimaryScreen.MinY + (screenH - f.WindowHeight) / 2
 End Sub
 
 Public Sub Resize (Width As Int, Height As Int)
@@ -139,11 +172,13 @@ Private Sub BuildUI
 	B4XPages.SetTitle(mPage, Tr("app_title"))
 	BuildSidebar
 	BuildNavigation
-	For i = 0 To 3
+	BuildTvChip
+	For i = 0 To SECTION_COUNT - 1
 		sections(i) = xui.CreatePanel("")
 		Root.AddView(sections(i), SIDEBAR_WIDTH, NAV_HEIGHT, 100, 100)
 	Next
 	BuildRemote(sections(SECTION_REMOTE))
+	BuildScreen(sections(SECTION_SCREEN))
 	BuildFiles(sections(SECTION_FILES))
 	BuildApps(sections(SECTION_APPS))
 	BuildTools(sections(SECTION_TOOLS))
@@ -156,14 +191,30 @@ End Sub
 
 'Positions every view for the current window size.
 Private Sub Layout (Width As Int, Height As Int)
-	Dim cw As Int = Max(500, Width - SIDEBAR_WIDTH)
-	Dim ch As Int = Max(400, Height - NAV_HEIGHT)
+	If sidebarOpen Then sideWidth = SIDEBAR_WIDTH Else sideWidth = 0
+	sidebar.Visible = sidebarOpen
+	Dim cw As Int = Max(500, Width - sideWidth)
+	Dim ch As Int = Max(380, Height - NAV_HEIGHT)
 	LayoutSidebar(Height)
-	navBar.SetLayoutAnimated(0, SIDEBAR_WIDTH + 16, 14, Min(cw - 32, 640), NAV_HEIGHT - 26)
-	For i = 0 To 3
-		sections(i).SetLayoutAnimated(0, SIDEBAR_WIDTH, NAV_HEIGHT, cw, ch)
+	'navigation bar on the left, TV chip on the right
+	Dim chipW As Int = 230
+	Dim navW As Int = Max(400, Min(cw - 48 - chipW, 800))
+	navBar.SetLayoutAnimated(0, sideWidth + 16, 14, navW, NAV_HEIGHT - 26)
+	Dim tw As Int = (navW - 8) / SECTION_COUNT
+	For i = 0 To SECTION_COUNT - 1
+		navButtons(i).Base.SetLayoutAnimated(0, 4 + i * tw, 4, tw - 6, 42)
+		navButtons(i).Label.SetLayoutAnimated(0, 0, 0, tw - 6, 42)
+		Dim icon As B4XView = navButtons(i).Base.GetView(1)
+		icon.Visible = tw > 130
+		If tw > 130 Then navButtons(i).Label.SetLayoutAnimated(0, 22, 0, tw - 28, 42)
+	Next
+	tvChip.Base.SetLayoutAnimated(0, sideWidth + cw - 16 - chipW, 14, chipW, NAV_HEIGHT - 26)
+	tvChipName.SetLayoutAnimated(0, 34, 0, chipW - 44, NAV_HEIGHT - 26)
+	For i = 0 To SECTION_COUNT - 1
+		sections(i).SetLayoutAnimated(0, sideWidth, NAV_HEIGHT, cw, ch)
 	Next
 	LayoutRemote(cw, ch)
+	LayoutScreen(cw, ch)
 	LayoutFiles(cw, ch)
 	LayoutApps(cw, ch)
 	LayoutTools(cw, ch)
@@ -445,6 +496,22 @@ Private Sub SelectDevice (Device As TvDevice)
 End Sub
 
 Private Sub UpdateConnectionUI
+	If tvChip.IsInitialized Then
+		Dim chipColor As Int = Theme.MUTED
+		If adb.IsConnected Then
+			chipColor = Theme.GREEN
+		Else If isConnecting Then
+			chipColor = Theme.YELLOW
+		End If
+		tvChipDot.SetColorAndBorder(chipColor, 0, 0, 5)
+		If adb.IsConnected Then
+			tvChipName.Text = currentTv.Name
+		Else If isConnecting Then
+			tvChipName.Text = Tr("connecting")
+		Else
+			tvChipName.Text = Tr("choose_tv")
+		End If
+	End If
 	If adb.IsConnected Then
 		connectionDot.SetColorAndBorder(Theme.GREEN, 0, 0, 5)
 		lblConnection.Text = Lang.Format("connected_to", Array As String(currentTv.Name))
@@ -466,9 +533,9 @@ Private Sub BuildNavigation
 	navBar = xui.CreatePanel("")
 	Root.AddView(navBar, SIDEBAR_WIDTH + 16, 14, 600, 50)
 	navBar.SetColorAndBorder(Theme.SURFACE, 1, Theme.BORDER, 25)
-	Dim icons() As Int = Array As Int(0xE333, 0xE2C7, 0xE5C3, 0xE869)
-	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_files"), Tr("tab_apps"), Tr("tab_tools"))
-	For i = 0 To 3
+	Dim icons() As Int = Array As Int(0xE333, 0xE30A, 0xE2C7, 0xE5C3, 0xE869)
+	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_screen"), Tr("tab_files"), Tr("tab_apps"), Tr("tab_tools"))
+	For i = 0 To SECTION_COUNT - 1
 		Dim b As RemoteButton = NewButton(navBar, 4 + i * 158, 4, 150, 42, "section:" & i, True)
 		b.SetCaption(names(i), 14, True)
 		Dim ic As B4XView = NewIconLabel(icons(i), 20, Theme.TEXT)
@@ -477,9 +544,25 @@ Private Sub BuildNavigation
 	Next
 End Sub
 
+'Button with the connected TV: shows / hides the sidebar with the TVs.
+Private Sub BuildTvChip
+	tvChip = NewButton(Root, 0, 14, 230, 50, "sidebar", False)
+	tvChipDot = xui.CreatePanel("")
+	tvChip.Base.AddView(tvChipDot, 16, 20, 10, 10)
+	tvChipName = NewLabel("", 13, True, Theme.TEXT)
+	tvChip.Base.AddView(tvChipName, 34, 0, 186, 50)
+End Sub
+
+Private Sub SetSidebarOpen (Open As Boolean)
+	If sidebarOpen = Open Then Return
+	sidebarOpen = Open
+	Layout(Root.Width, Root.Height)
+End Sub
+
 Private Sub SelectSection (Index As Int)
+	Dim previous As Int = currentSection
 	currentSection = Index
-	For i = 0 To 3
+	For i = 0 To SECTION_COUNT - 1
 		sections(i).Visible = (i = Index)
 		If i = Index Then
 			navButtons(i).SetBackground(Theme.BORDER).SetTextColor(Theme.ACCENT)
@@ -494,6 +577,11 @@ Private Sub SelectSection (Index As Int)
 		If adb.IsConnected Then OpenTvFolder(tvPath)
 	End If
 	If Index = SECTION_APPS And appsLoaded = False And adb.IsConnected Then RefreshApps
+	If Index = SECTION_SCREEN And previous <> SECTION_SCREEN Then
+		screenBusy = False
+		If adb.IsConnected Then lblScreenStatus.Text = Tr("mirror_loading") Else lblScreenStatus.Text = Tr("mirror_connect_first")
+		RequestScreenFrame
+	End If
 End Sub
 
 '================ Remote ================
@@ -576,12 +664,22 @@ Private Sub CornerKey (Parent As B4XView, Left As Int, Top As Int, Text As Strin
 	NewButton(Parent, Left, Top, 60, 60, KeyAction(Code), False).SetCaption(Text, 10, True)
 End Sub
 
+'The remote is designed at 800 x 520; it is scaled down when the window is smaller.
 Private Sub LayoutRemote (Width As Int, Height As Int)
-	Dim total As Int = 360 + 40 + 400
-	Dim left As Int = Max(16, (Width - total) / 2)
-	Dim top As Int = Max(8, (Height - 520) / 2)
-	remoteCluster.SetLayoutAnimated(0, left, top, 360, 520)
-	remoteSide.SetLayoutAnimated(0, left + 400, top, 400, 520)
+	Dim s As Float = Min(1, Min((Height - 16) / 520, (Width - 32) / 800))
+	Dim x0 As Float = (Width - 800 * s) / 2
+	Dim centerY As Float = Height / 2
+	remoteCluster.SetLayoutAnimated(0, x0 + 180 * s - 180, centerY - 260, 360, 520)
+	remoteSide.SetLayoutAnimated(0, x0 + 600 * s - 200, centerY - 260, 400, 520)
+	SetScale(remoteCluster, s)
+	SetScale(remoteSide, s)
+End Sub
+
+'Scales a view around its centre (JavaFX transform).
+Private Sub SetScale (View As B4XView, Factor As Float)
+	Dim jo As JavaObject = View
+	jo.RunMethod("setScaleX", Array(Factor * 1.0))
+	jo.RunMethod("setScaleY", Array(Factor * 1.0))
 End Sub
 
 Private Sub txtSend_Action
@@ -602,22 +700,64 @@ Private Sub InstallKeyboardShortcuts
 	Dim keyEvent As JavaObject
 	keyEvent.InitializeStatic("javafx.scene.input.KeyEvent")
 	scene.RunMethod("addEventFilter", Array(keyEvent.GetField("KEY_PRESSED"), handler))
+	Dim typed As Object = scene.CreateEventFromUI("javafx.event.EventHandler", "SceneTyped", Null)
+	scene.RunMethod("addEventFilter", Array(keyEvent.GetField("KEY_TYPED"), typed))
 End Sub
 
-Private Sub SceneKey_Event (MethodName As String, Args() As Object) As Object
-	If currentSection <> SECTION_REMOTE Or adb.IsConnected = False Then Return Null
+'Screen section: printable characters are typed on the TV.
+Private Sub SceneTyped_Event (MethodName As String, Args() As Object) As Object
+	If currentSection <> SECTION_SCREEN Or adb.IsConnected = False Or FocusInTextField Then Return Null
 	Dim ev As JavaObject = Args(0)
-	'Do not steal keys from text fields
+	Dim ch As String = ev.RunMethod("getCharacter", Null)
+	If ch.Length = 1 And Asc(ch) >= 32 And Asc(ch) <> 127 Then
+		adb.TypeText(ch)
+		ev.RunMethod("consume", Null)
+	End If
+	Return Null
+End Sub
+
+Private Sub FocusInTextField As Boolean
 	Dim rootPane As JavaObject = GetForm.RootPane
 	Dim scene As JavaObject = rootPane.RunMethod("getScene", Null)
 	Dim owner As Object = scene.RunMethod("getFocusOwner", Null)
-	If owner <> Null Then
-		Dim ownerType As String = GetType(owner)
-		If ownerType.Contains("TextField") Or ownerType.Contains("TextArea") Then Return Null
-	End If
+	If owner = Null Then Return False
+	Dim ownerType As String = GetType(owner)
+	Return ownerType.Contains("TextField") Or ownerType.Contains("TextArea")
+End Sub
+
+Private Sub SceneKey_Event (MethodName As String, Args() As Object) As Object
+	If adb.IsConnected = False Or FocusInTextField Then Return Null
+	If currentSection <> SECTION_REMOTE And currentSection <> SECTION_SCREEN Then Return Null
+	Dim ev As JavaObject = Args(0)
 	Dim codeObj As JavaObject = ev.RunMethod("getCode", Null)
 	Dim key As String = codeObj.RunMethod("toString", Null)
 	Dim tvKey As Int = -1
+	If currentSection = SECTION_SCREEN Then
+		'Screen: like a keyboard (letters are typed by SceneTyped)
+		Select key
+			Case "UP"
+				tvKey = TvKeys.DPAD_UP
+			Case "DOWN"
+				tvKey = TvKeys.DPAD_DOWN
+			Case "LEFT"
+				tvKey = TvKeys.DPAD_LEFT
+			Case "RIGHT"
+				tvKey = TvKeys.DPAD_RIGHT
+			Case "ENTER"
+				tvKey = TvKeys.ENTER
+			Case "BACK_SPACE"
+				tvKey = TvKeys.DEL
+			Case "ESCAPE"
+				tvKey = TvKeys.BACK
+			Case "HOME"
+				tvKey = TvKeys.HOME
+		End Select
+		If tvKey >= 0 Then
+			adb.SendKey(tvKey)
+			ev.RunMethod("consume", Null)
+		End If
+		Return Null
+	End If
 	Select key
 		Case "UP"
 			tvKey = TvKeys.DPAD_UP
@@ -650,6 +790,169 @@ Private Sub SceneKey_Event (MethodName As String, Args() As Object) As Object
 	Return Null
 End Sub
 
+'================ Screen (remote desktop style) ================
+
+Private Sub BuildScreen (Page As B4XView)
+	screenToolbar = xui.CreatePanel("")
+	Page.AddView(screenToolbar, 16, 0, 600, 44)
+	Dim x As Int = 0
+	Dim keys() As Int = Array As Int(TvKeys.BACK, TvKeys.HOME, TvKeys.MENU, TvKeys.VOLUME_DOWN, TvKeys.VOLUME_UP, TvKeys.VOLUME_MUTE, TvKeys.POWER_BUTTON)
+	Dim icons() As Int = Array As Int(0xE166, 0xE88A, 0xE5D2, 0xE04D, 0xE050, 0xE04F, 0xE8AC)
+	For i = 0 To keys.Length - 1
+		NewButton(screenToolbar, x, 2, 44, 40, KeyAction(keys(i)), False).SetIcon(icons(i), 20)
+		x = x + 50
+	Next
+	lblScreenStatus = NewLabel("", 12, False, Theme.MUTED)
+	screenToolbar.AddView(lblScreenStatus, x + 10, 0, 300, 44)
+	Dim smooth As RemoteButton = NewButton(screenToolbar, 0, 2, 190, 40, "screen:scrcpy", False)
+	smooth.SetCaption(Tr("screen_smooth"), 13, True)
+
+	screenBox = AddCard(Page)
+	screenBox.SetColorAndBorder(Theme.SURFACE_DARK, 1, Theme.BORDER, 16)
+
+	Dim iv As ImageView
+	iv.Initialize("")
+	iv.PreserveRatio = True
+	screenImage = iv
+	screenBox.AddView(screenImage, 0, 0, 10, 10)
+
+	'Transparent pane over the image that receives the mouse
+	screenPad = xui.CreatePanel("")
+	screenBox.AddView(screenPad, 0, 0, 10, 10)
+	screenCursor = xui.CreatePanel("")
+	screenPad.AddView(screenCursor, 0, 0, 28, 28)
+	screenCursor.SetColorAndBorder(Theme.RIPPLE, 2, Theme.ACCENT, 14)
+	screenCursor.Visible = False
+	Dim jo As JavaObject = screenPad
+	Dim handler As Object = jo.CreateEventFromUI("javafx.event.EventHandler", "ScreenMouse", Null)
+	jo.RunMethod("setOnMousePressed", Array(handler))
+	jo.RunMethod("setOnMouseReleased", Array(handler))
+	jo.RunMethod("setOnMouseDragged", Array(handler))
+	jo.RunMethod("setOnScroll", Array(handler))
+	Dim cursorType As JavaObject
+	cursorType.InitializeStatic("javafx.scene.Cursor")
+	jo.RunMethod("setCursor", Array(cursorType.GetField("HAND")))
+End Sub
+
+Private Sub LayoutScreen (Width As Int, Height As Int)
+	screenToolbar.SetLayoutAnimated(0, 16, 0, Width - 32, 44)
+	Dim smooth As B4XView = screenToolbar.GetView(screenToolbar.NumberOfViews - 1)
+	smooth.SetLayoutAnimated(0, Width - 32 - 190, 2, 190, 40)
+	lblScreenStatus.SetLayoutAnimated(0, 7 * 50 + 10, 0, Max(100, Width - 32 - 190 - 7 * 50 - 20), 44)
+	screenBox.SetLayoutAnimated(0, 16, 52, Width - 32, Height - 52 - 12)
+	FitScreenImage
+End Sub
+
+'Centres the image in the box keeping the TV aspect ratio.
+Private Sub FitScreenImage
+	Dim bw As Int = screenBox.Width - 16
+	Dim bh As Int = screenBox.Height - 16
+	Dim fw As Int = screenFrameW
+	Dim fh As Int = screenFrameH
+	If fw = 0 Then
+		fw = 16
+		fh = 9
+	End If
+	Dim r As Float = Min(bw / fw, bh / fh)
+	Dim iw As Int = fw * r
+	Dim ih As Int = fh * r
+	Dim il As Int = (screenBox.Width - iw) / 2
+	Dim it As Int = (screenBox.Height - ih) / 2
+	screenImage.SetLayoutAnimated(0, il, it, iw, ih)
+	screenPad.SetLayoutAnimated(0, il, it, iw, ih)
+End Sub
+
+Private Sub RequestScreenFrame
+	If screenBusy Or adb.IsConnected = False Or currentSection <> SECTION_SCREEN Then Return
+	screenBusy = True
+	adb.CaptureScreen
+End Sub
+
+Private Sub ShowScreenFrame (Png() As Byte)
+	Try
+		Dim stream As InputStream
+		stream.InitializeFromBytesArray(Png, 0, Png.Length)
+		Dim img As Image
+		img.Initialize2(stream)
+		stream.Close
+		Dim sizeChanged As Boolean = img.Width <> screenFrameW Or img.Height <> screenFrameH
+		screenFrameW = img.Width
+		screenFrameH = img.Height
+		If sizeChanged Then FitScreenImage
+		screenImage.SetBitmap(img)
+		Dim now As Long = DateTime.Now
+		If screenLastFrame > 0 Then screenFps = 0.7 * screenFps + 0.3 * (1000 / Max(1, now - screenLastFrame))
+		screenLastFrame = now
+		lblScreenStatus.Text = Lang.Format("screen_fps", Array As String(NumberFormat2(screenFps, 1, 1, 1, False))) & "   " & Tr("screen_hint")
+	Catch
+		Log(LastException)
+		lblScreenStatus.Text = Tr("mirror_error")
+	End Try
+	Sleep(30)
+	RequestScreenFrame
+End Sub
+
+'Mouse on the TV image: click = tap, drag = swipe, long press = long tap,
+'right click = Back, wheel = scroll.
+Private Sub ScreenMouse_Event (MethodName As String, Args() As Object) As Object
+	If adb.IsConnected = False Or screenFrameW = 0 Then Return Null
+	Dim ev As JavaObject = Args(0)
+	Dim kind As String = ev.RunMethodJO("getEventType", Null).RunMethod("getName", Null)
+	Dim x As Double = ev.RunMethod("getX", Null)
+	Dim y As Double = ev.RunMethod("getY", Null)
+	Dim k As Float = screenFrameW / Max(1, screenPad.Width)
+	Select kind
+		Case "MOUSE_PRESSED"
+			Dim button As String = ev.RunMethodJO("getButton", Null).RunMethod("toString", Null)
+			If button = "SECONDARY" Then
+				adb.SendKey(TvKeys.BACK)
+				Return Null
+			End If
+			If button = "MIDDLE" Then
+				adb.SendKey(TvKeys.HOME)
+				Return Null
+			End If
+			screenDownX = x
+			screenDownY = y
+			screenDownTime = DateTime.Now
+			screenDragged = False
+			MoveScreenCursor(x, y)
+		Case "MOUSE_DRAGGED"
+			If Abs(x - screenDownX) > 8 Or Abs(y - screenDownY) > 8 Then screenDragged = True
+			MoveScreenCursor(x, y)
+		Case "MOUSE_RELEASED"
+			Dim button As String = ev.RunMethodJO("getButton", Null).RunMethod("toString", Null)
+			If button <> "PRIMARY" Then Return Null
+			screenCursor.SetVisibleAnimated(250, False)
+			Dim x1 As Int = screenDownX * k
+			Dim y1 As Int = screenDownY * k
+			Dim duration As Long = Max(80, DateTime.Now - screenDownTime)
+			If screenDragged Then
+				adb.Shell("input swipe " & x1 & " " & y1 & " " & Round(x * k) & " " & Round(y * k) & " " & Min(duration, 1500))
+			Else If duration > 600 Then
+				adb.Shell("input swipe " & x1 & " " & y1 & " " & x1 & " " & y1 & " 800")
+			Else
+				adb.Shell("input tap " & x1 & " " & y1)
+			End If
+		Case "SCROLL"
+			Dim dy As Double = ev.RunMethod("getDeltaY", Null)
+			If dy = 0 Then Return Null
+			Dim sx As Int = x * k
+			Dim sy As Int = y * k
+			Dim distance As Int = screenFrameH / 5
+			If dy < 0 Then distance = -distance
+			Dim ey As Int = Max(1, Min(screenFrameH - 1, sy + distance))
+			adb.Shell("input swipe " & sx & " " & sy & " " & sx & " " & ey & " 150")
+	End Select
+	ev.RunMethod("consume", Null)
+	Return Null
+End Sub
+
+Private Sub MoveScreenCursor (X As Double, Y As Double)
+	screenCursor.SetLayoutAnimated(0, X - 14, Y - 14, 28, 28)
+	screenCursor.Visible = True
+End Sub
+
 '================ Files ================
 
 Private Sub BuildFiles (Page As B4XView)
@@ -666,13 +969,16 @@ Private Sub BuildFiles (Page As B4XView)
 	Page.AddView(pcToolbar, 0, 0, 400, 36)
 	NewButton(pcToolbar, 0, 0, 44, 36, "pc:up", False).SetIcon(0xE5D8, 20)
 	NewButton(pcToolbar, 52, 0, 44, 36, "pc:refresh", False).SetIcon(0xE5D5, 20)
-	NewButton(pcToolbar, 104, 0, 150, 36, "pc:choose", False).SetCaption(Tr("files_choose_folder"), 13, True)
+	NewButton(pcToolbar, 104, 0, 44, 36, "pc:newfolder", False).SetIcon(0xE2CC, 20)
+	NewButton(pcToolbar, 156, 0, 150, 36, "pc:choose", False).SetCaption(Tr("files_choose_folder"), 13, True)
 
 	tvToolbar = xui.CreatePanel("")
 	Page.AddView(tvToolbar, 0, 0, 400, 36)
 	NewButton(tvToolbar, 0, 0, 44, 36, "tv:up", False).SetIcon(0xE5D8, 20)
 	NewButton(tvToolbar, 52, 0, 44, 36, "tv:refresh", False).SetIcon(0xE5D5, 20)
-	NewButton(tvToolbar, 104, 0, 120, 36, "tv:delete", False).SetCaption(Tr("files_delete"), 13, True).SetTextColor(Theme.RED)
+	NewButton(tvToolbar, 104, 0, 44, 36, "tv:newfolder", False).SetIcon(0xE2CC, 20)
+	NewButton(tvToolbar, 156, 0, 100, 36, "tv:rename", False).SetCaption(Tr("files_rename"), 13, True)
+	NewButton(tvToolbar, 264, 0, 90, 36, "tv:delete", False).SetCaption(Tr("files_delete"), 13, True).SetTextColor(Theme.RED)
 
 	lvPc = NewListView("lvPc", True)
 	Page.AddView(lvPc, 0, 0, 100, 100)
@@ -686,7 +992,7 @@ Private Sub BuildFiles (Page As B4XView)
 	toTv.SetBackground(Theme.ACCENT).SetCaption(Tr("files_to_tv") & "  " & Chr(0x203A), 12, True).SetTextColor(xui.Color_White)
 	NewButton(filesMiddle, 0, 64, 120, 48, "files:topc", False).SetCaption(Chr(0x2039) & "  " & Tr("files_to_pc"), 12, True)
 
-	lblDropHint = NewLabel(Tr("files_drop_hint"), 12, False, Theme.MUTED)
+	lblDropHint = NewLabel(Tr("files_drop_hint") & " · " & Lang.Format("files_upload_target", Array As String(tvPath)), 12, False, Theme.MUTED)
 	Page.AddView(lblDropHint, 0, 0, 100, 22)
 	lblFilesStatus = NewLabel("", 12, False, Theme.MUTED)
 	Page.AddView(lblFilesStatus, 0, 0, 100, 26)
@@ -777,6 +1083,7 @@ Private Sub OpenTvFolder (Path As String)
 	If EnsureConnected = False Then Return
 	tvPath = Path
 	lblTvPath.Text = Path
+	lblDropHint.Text = Tr("files_drop_hint") & " · " & Lang.Format("files_upload_target", Array As String(Path))
 	lvTv.Items.Clear
 	tvEntries.Clear
 	lblFilesStatus.Text = Tr("files_loading")
@@ -851,6 +1158,47 @@ Private Sub SelectedEntries (lv As ListView, Entries As List) As List
 		If i >= 0 And i < Entries.Size Then result.Add(Entries.Get(i))
 	Next
 	Return result
+End Sub
+
+'Text input dialog (JavaFX TextInputDialog). Returns "" when cancelled.
+Private Sub AskText (Title As String, Value As String) As String
+	Dim dialog As JavaObject
+	dialog.InitializeNewInstance("javafx.scene.control.TextInputDialog", Array(Value))
+	dialog.RunMethod("setTitle", Array(Tr("app_title")))
+	dialog.RunMethod("setHeaderText", Array(Title))
+	Dim res As JavaObject = dialog.RunMethod("showAndWait", Null)
+	Dim present As Boolean = res.RunMethod("isPresent", Null)
+	If present = False Then Return ""
+	Dim text As String = res.RunMethod("get", Null)
+	Return text.Trim
+End Sub
+
+Private Sub NewTvFolder
+	If EnsureConnected = False Then Return
+	Dim name As String = AskText(Tr("files_new_folder"), "")
+	If name = "" Then Return
+	If adb.IsValidName(name) = False Then
+		lblFilesStatus.Text = Tr("files_invalid_name")
+		Return
+	End If
+	adb.MakeFolder(adb.JoinPath(tvPath, name), FILEOP_TAG)
+End Sub
+
+Private Sub RenameTvSelection
+	If EnsureConnected = False Then Return
+	Dim selected As List = SelectedEntries(lvTv, tvEntries)
+	If selected.Size <> 1 Then
+		lblFilesStatus.Text = Tr("files_select_one")
+		Return
+	End If
+	Dim e As AdbFileEntry = selected.Get(0)
+	Dim name As String = AskText(Tr("files_rename"), e.Name)
+	If name = "" Or name = e.Name Then Return
+	If adb.IsValidName(name) = False Then
+		lblFilesStatus.Text = Tr("files_invalid_name")
+		Return
+	End If
+	adb.RenamePath(e.Path, adb.JoinPath(tvPath, name), FILEOP_TAG)
 End Sub
 
 Private Sub DeleteTvSelection
@@ -1222,11 +1570,22 @@ Private Sub Scrcpy_ProcessCompleted (Success As Boolean, ExitCode As Int, StdOut
 End Sub
 
 Private Sub TakeScreenshot
-	If EnsureConnected Then adb.CaptureScreen
+	If EnsureConnected = False Then Return
+	shotPending = True
+	If screenBusy = False Then adb.CaptureScreen 'otherwise the next Screen frame is used
 End Sub
 
 Private Sub Tv_Screenshot (Png() As Byte)
+	screenBusy = False
 	If Png.Length < 100 Then Return
+	If shotPending Then
+		shotPending = False
+		SaveScreenshot(Png)
+	End If
+	If currentSection = SECTION_SCREEN Then ShowScreenFrame(Png)
+End Sub
+
+Private Sub SaveScreenshot (Png() As Byte)
 	Dim folder As String = OutputFolder("Pictures")
 	Dim name As String = "tv_" & Timestamp & ".png"
 	Dim out As OutputStream = File.OpenOutput(folder, name, False)
@@ -1278,6 +1637,10 @@ Private Sub Key_Click (Button As RemoteButton)
 			If EnsureConnected Then adb.LaunchApp(arg)
 		Case "section"
 			SelectSection(arg)
+		Case "sidebar"
+			SetSidebarOpen(Not(sidebarOpen))
+		Case "screen"
+			If arg = "scrcpy" Then OpenMirror
 		Case "send"
 			SendText
 		Case "scan"
@@ -1295,6 +1658,12 @@ Private Sub Key_Click (Button As RemoteButton)
 					RenderPc
 				Case "refresh"
 					RenderPc
+				Case "newfolder"
+					Dim name As String = AskText(Tr("files_new_folder"), "")
+					If name <> "" And adb.IsValidName(name) Then
+						File.MakeDir(pcPath, name)
+						RenderPc
+					End If
 				Case "choose"
 					Dim dc As DirectoryChooser
 					dc.Initialize
@@ -1311,6 +1680,10 @@ Private Sub Key_Click (Button As RemoteButton)
 					OpenTvFolder(tvPath)
 				Case "delete"
 					DeleteTvSelection
+				Case "newfolder"
+					NewTvFolder
+				Case "rename"
+					RenameTvSelection
 			End Select
 		Case "files"
 			If arg = "totv" Then UploadEntries(SelectedEntries(lvPc, pcEntries)) Else DownloadEntries(SelectedEntries(lvTv, tvEntries))
@@ -1390,6 +1763,13 @@ Private Sub Tv_QueryResult (Tag As String, Output As String)
 			RefreshApps
 		Case DELETE_TAG
 			OpenTvFolder(tvPath)
+		Case FILEOP_TAG
+			If Output.Contains(adb.OK_MARK) Then
+				lblFilesStatus.Text = Tr("files_done")
+			Else
+				lblFilesStatus.Text = Lang.Format("files_op_failed", Array As String(Output.Trim))
+			End If
+			OpenTvFolder(tvPath)
 	End Select
 End Sub
 
@@ -1455,6 +1835,8 @@ Private Sub Tv_Connected
 	RenderDevices
 	If currentSection = SECTION_FILES Then OpenTvFolder(tvPath)
 	If currentSection = SECTION_APPS Then RefreshApps
+	If currentSection = SECTION_SCREEN Then RequestScreenFrame
+	SetSidebarOpen(False)
 	stateQuerySince = 0
 	stateTimer.Enabled = True
 	QueryState
@@ -1486,4 +1868,6 @@ Private Sub Tv_Error (Message As String)
 		lblRemoteStatus.Text = Lang.Format("cannot_connect", Array As String(currentTv.Ip))
 	End If
 	lblScan.Text = lblRemoteStatus.Text
+	screenBusy = False
+	SetSidebarOpen(True)
 End Sub

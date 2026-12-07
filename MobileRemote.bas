@@ -65,6 +65,7 @@ Sub Class_Globals
 
 	'Files
 	Private Const FILES_TAG As String = "files"
+	Private Const FILEOP_TAG As String = "fileop"
 	Private filesPath As String = "/sdcard/"
 	Private filesLoaded As Boolean
 	Private lvFiles As ListView
@@ -460,19 +461,28 @@ Private Sub ClearKeyboardText
 End Sub
 
 Private Sub ShowKeyboard
-	Sleep(150)
-	txtKeyboard.RequestFocus
-	Dim ctxt As JavaObject
-	ctxt.InitializeContext
-	Dim imm As JavaObject = ctxt.RunMethod("getSystemService", Array("input_method"))
-	imm.RunMethod("showSoftInput", Array(txtKeyboard, 0))
+	ShowImeFor(txtKeyboard)
 End Sub
 
 Private Sub HideKeyboard
+	HideImeFor(txtKeyboard)
+End Sub
+
+'Focuses View and opens the phone keyboard.
+Private Sub ShowImeFor (View As B4XView)
+	Sleep(150)
+	View.RequestFocus
 	Dim ctxt As JavaObject
 	ctxt.InitializeContext
 	Dim imm As JavaObject = ctxt.RunMethod("getSystemService", Array("input_method"))
-	Dim v As JavaObject = txtKeyboard
+	imm.RunMethod("showSoftInput", Array(View, 0))
+End Sub
+
+Private Sub HideImeFor (View As B4XView)
+	Dim ctxt As JavaObject
+	ctxt.InitializeContext
+	Dim imm As JavaObject = ctxt.RunMethod("getSystemService", Array("input_method"))
+	Dim v As JavaObject = View
 	imm.RunMethod("hideSoftInputFromWindow", Array(v.RunMethod("getWindowToken", Null), 0))
 End Sub
 
@@ -487,9 +497,10 @@ Private Sub BuildFiles (Page As B4XView)
 	lblFilesPath.SetTextAlignment("CENTER", "LEFT")
 	Page.AddView(lblFilesPath, 20dip, 50dip, w - 40dip, 26dip)
 
-	NewButton(Page, 16dip, 82dip, 56dip, 48dip, "files:up", False).SetIcon(0xE5D8, 24)
-	NewButton(Page, 80dip, 82dip, 56dip, 48dip, "files:refresh", False).SetIcon(0xE5D5, 24)
-	Dim upload As RemoteButton = NewButton(Page, 144dip, 82dip, w - 160dip, 48dip, "files:upload", False)
+	NewButton(Page, 16dip, 82dip, 52dip, 48dip, "files:up", False).SetIcon(0xE5D8, 24)
+	NewButton(Page, 76dip, 82dip, 52dip, 48dip, "files:refresh", False).SetIcon(0xE5D5, 24)
+	NewButton(Page, 136dip, 82dip, 52dip, 48dip, "files:newfolder", False).SetIcon(0xE2CC, 24)
+	Dim upload As RemoteButton = NewButton(Page, 196dip, 82dip, w - 212dip, 48dip, "files:upload", False)
 	upload.SetBackground(Theme.ACCENT).SetCaption(Tr("files_upload"), 15, True).SetTextColor(xui.Color_White)
 
 	Dim lv As ListView
@@ -535,6 +546,82 @@ Private Sub Tv_FolderListed (Tag As String, Folder As AdbFolder)
 	If Folder.Entries.Size = 0 Then lblFilesStatus.Text = Tr("files_empty") Else lblFilesStatus.Text = Tr("files_hint_mobile")
 End Sub
 
+Private Sub FilesList_ItemLongClick (Position As Int, Value As Object)
+	ShowFileOptions(Value)
+End Sub
+
+'Long press: rename or delete the item.
+Private Sub ShowFileOptions (Entry As AdbFileEntry)
+	Dim sf As Object = xui.Msgbox2Async(Entry.Path, Tr("files_options"), Tr("files_rename"), Tr("cancel"), Tr("files_delete"), Null)
+	Wait For (sf) Msgbox_Result (Result As Int)
+	If Result = xui.DialogResponse_Positive Then
+		RenameEntry(Entry)
+	Else If Result = xui.DialogResponse_Negative Then
+		DeleteEntry(Entry)
+	End If
+End Sub
+
+Private Sub RenameEntry (Entry As AdbFileEntry)
+	Wait For (AskText(Tr("files_rename"), Entry.Name)) Complete (Name As String)
+	If Name = "" Or Name = Entry.Name Then Return
+	If adb.IsValidName(Name) = False Then
+		lblFilesStatus.Text = Tr("files_invalid_name")
+		Return
+	End If
+	adb.RenamePath(Entry.Path, adb.JoinPath(filesPath, Name), FILEOP_TAG)
+End Sub
+
+Private Sub DeleteEntry (Entry As AdbFileEntry)
+	Dim sf As Object = xui.Msgbox2Async(Lang.Format("files_delete_confirm", Array As String(Entry.Name)), Tr("files_delete"), Tr("files_delete"), "", Tr("cancel"), Null)
+	Wait For (sf) Msgbox_Result (Result As Int)
+	If Result = xui.DialogResponse_Positive Then adb.DeletePath(Entry.Path, FILEOP_TAG)
+End Sub
+
+Private Sub NewFolder
+	If EnsureConnected = False Then Return
+	Wait For (AskText(Tr("files_new_folder"), "")) Complete (Name As String)
+	If Name = "" Then Return
+	If adb.IsValidName(Name) = False Then
+		lblFilesStatus.Text = Tr("files_invalid_name")
+		Return
+	End If
+	adb.MakeFolder(adb.JoinPath(filesPath, Name), FILEOP_TAG)
+End Sub
+
+'Small dialog with a text field. Returns the text, or "" if cancelled.
+Private Sub AskText (Title As String, Value As String) As ResumableSub
+	Dim dialog As B4XView = xui.CreatePanel("Picker") 'Picker_Touch blocks the touches behind it
+	Root.AddView(dialog, 0, 0, Root.Width, Root.Height)
+	dialog.Color = Theme.OVERLAY
+	Dim cw As Int = Min(Root.Width - 32dip, 380dip)
+	Dim card As B4XView = xui.CreatePanel("")
+	dialog.AddView(card, (Root.Width - cw) / 2, insetTop + 90dip, cw, 196dip)
+	card.SetColorAndBorder(Theme.SURFACE_DARK, 1dip, Theme.BORDER, 20dip)
+	Dim t As B4XView = NewLabel(Title, 18, True, Theme.TEXT)
+	t.SetTextAlignment("CENTER", "LEFT")
+	card.AddView(t, 20dip, 12dip, cw - 40dip, 36dip)
+	Dim field As B4XView = NewTextField("", "")
+	card.AddView(field, 16dip, 56dip, cw - 32dip, 56dip)
+	field.Text = Value
+	Dim cancel As RemoteButton
+	cancel.Initialize(Me, "Dialog")
+	cancel.Create(card, cw - 272dip, 128dip, 120dip, 48dip, "cancel", True).SetCaption(Tr("cancel"), 14, True)
+	Dim ok As RemoteButton
+	ok.Initialize(Me, "Dialog")
+	ok.Create(card, cw - 136dip, 128dip, 120dip, 48dip, "ok", False).SetBackground(Theme.ACCENT).SetCaption(Tr("ok"), 14, True).SetTextColor(xui.Color_White)
+	ShowImeFor(field)
+	Wait For Dialog_Done (Accepted As Boolean)
+	Dim result As String = ""
+	If Accepted Then result = field.Text.Trim
+	HideImeFor(field)
+	dialog.RemoveViewFromParent
+	Return result
+End Sub
+
+Private Sub Dialog_Click (Button As RemoteButton)
+	CallSubDelayed2(Me, "Dialog_Done", Button.Action = "ok")
+End Sub
+
 Private Sub FilesList_ItemClick (Position As Int, Value As Object)
 	Dim e As AdbFileEntry = Value
 	If e.IsFolder Or e.IsLink Then
@@ -562,6 +649,7 @@ End Sub
 
 Private Sub UploadFile
 	If EnsureConnected = False Then Return
+	lblFilesStatus.Text = Lang.Format("files_upload_target", Array As String(filesPath))
 	chooser.Initialize("Chooser")
 	chooser.Show("*/*", Tr("files_upload"))
 End Sub
@@ -935,6 +1023,8 @@ Private Sub HandleFilesAction (Command As String)
 			OpenFolder(filesPath)
 		Case "upload"
 			UploadFile
+		Case "newfolder"
+			NewFolder
 	End Select
 End Sub
 
@@ -996,6 +1086,15 @@ Private Sub StateTimer_Tick
 End Sub
 
 Private Sub Tv_QueryResult (Tag As String, Output As String)
+	If Tag = FILEOP_TAG Then
+		If Output.Contains(adb.OK_MARK) Then
+			lblFilesStatus.Text = Tr("files_done")
+		Else
+			lblFilesStatus.Text = Lang.Format("files_op_failed", Array As String(Output.Trim))
+		End If
+		OpenFolder(filesPath)
+		Return
+	End If
 	If Tag <> STATE_TAG Then Return
 	stateQuerySince = 0
 	TvStateParser.Parse(Output, tvState)

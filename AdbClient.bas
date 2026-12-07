@@ -43,6 +43,8 @@ Sub Class_Globals
 	Public Const ERROR_AUTH_REFUSED As String = "auth_refused"
 	'Status raised while the device shows the "Allow debugging?" dialog.
 	Public Const STATUS_AUTH_PROMPT As String = "auth_prompt"
+	'Text printed by MakeFolder / DeletePath / RenamePath when they succeed.
+	Public Const OK_MARK As String = "__OK__"
 	'Temporary location used to install APKs.
 	Private Const APK_TEMP As String = "/data/local/tmp/smarttvremote_install.apk"
 
@@ -148,6 +150,27 @@ End Sub
 Public Sub InstallApk (Input As Object, Size As Long, Tag As String)
 	Dim cmd As String = "pm install -r " & APK_TEMP & "; rm -f " & APK_TEMP
 	If mConnected Then native.RunMethod("adbPush", Array(Input, Size, APK_TEMP, Tag, cmd))
+End Sub
+
+'Creates a folder (and missing parents). Raises QueryResult(Tag, Output);
+'Output contains OK_MARK on success, otherwise the error message.
+Public Sub MakeFolder (Path As String, Tag As String)
+	Query("mkdir -p " & QuoteArg(Path) & " && echo " & OK_MARK, Tag)
+End Sub
+
+'Deletes a file or a folder with all its contents. Raises QueryResult (see MakeFolder).
+Public Sub DeletePath (Path As String, Tag As String)
+	Query("rm -rf " & QuoteArg(Path) & " && echo " & OK_MARK, Tag)
+End Sub
+
+'Renames or moves a file / folder. Raises QueryResult (see MakeFolder).
+Public Sub RenamePath (FromPath As String, ToPath As String, Tag As String)
+	Query("mv " & QuoteArg(FromPath) & " " & QuoteArg(ToPath) & " && echo " & OK_MARK, Tag)
+End Sub
+
+'True if Name can be used as a file or folder name.
+Public Sub IsValidName (Name As String) As Boolean
+	Return Name.Trim.Length > 0 And Name.Contains("/") = False And Name <> "." And Name <> ".."
 End Sub
 
 'Joins a folder and a name with a single "/".
