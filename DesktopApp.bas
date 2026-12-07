@@ -11,6 +11,7 @@ Version=9.85
 '  Files  - two panes (computer / TV), transfer with buttons or drag and drop
 '  Apps   - list, open, force stop, uninstall and install APKs (drag and drop)
 '  Tools  - mirror and control with scrcpy, screenshots and screen recording
+'  About  - application and author
 'Created by B4XMainPage, which forwards the page events.
 '
 'Uses: AdbClient, TvDiscovery, TvStateParser, RemoteButton, TvKeys, Theme, Lang, TvStore.
@@ -51,11 +52,13 @@ Sub Class_Globals
 	Private Const SECTION_FILES As Int = 2
 	Private Const SECTION_APPS As Int = 3
 	Private Const SECTION_TOOLS As Int = 4
-	Private Const SECTION_COUNT As Int = 5
+	Private Const SECTION_ABOUT As Int = 5
+	Private Const SECTION_COUNT As Int = 6
 	Private currentSection As Int
 	Private navBar As B4XView
-	Private navButtons(5) As RemoteButton
-	Private sections(5) As B4XView
+	Private navButtons(6) As RemoteButton
+	Private sections(6) As B4XView
+	Private aboutCard As B4XView
 	Private tvChip As RemoteButton
 	Private tvChipDot, tvChipName As B4XView
 	Private sidebarOpen As Boolean = True
@@ -182,6 +185,7 @@ Private Sub BuildUI
 	BuildFiles(sections(SECTION_FILES))
 	BuildApps(sections(SECTION_APPS))
 	BuildTools(sections(SECTION_TOOLS))
+	BuildAbout(sections(SECTION_ABOUT))
 	Layout(Root.Width, Root.Height)
 	SelectSection(currentSection)
 	UpdateConnectionUI
@@ -198,7 +202,7 @@ Private Sub Layout (Width As Int, Height As Int)
 	LayoutSidebar(Height)
 	'navigation bar on the left, TV chip on the right
 	Dim chipW As Int = 230
-	Dim navW As Int = Max(400, Min(cw - 48 - chipW, 800))
+	Dim navW As Int = Max(420, Min(cw - 48 - chipW, 900))
 	navBar.SetLayoutAnimated(0, sideWidth + 16, 14, navW, NAV_HEIGHT - 26)
 	Dim tw As Int = (navW - 8) / SECTION_COUNT
 	For i = 0 To SECTION_COUNT - 1
@@ -218,6 +222,7 @@ Private Sub Layout (Width As Int, Height As Int)
 	LayoutFiles(cw, ch)
 	LayoutApps(cw, ch)
 	LayoutTools(cw, ch)
+	LayoutAbout(cw, ch)
 End Sub
 
 '================ UI helpers ================
@@ -533,8 +538,8 @@ Private Sub BuildNavigation
 	navBar = xui.CreatePanel("")
 	Root.AddView(navBar, SIDEBAR_WIDTH + 16, 14, 600, 50)
 	navBar.SetColorAndBorder(Theme.SURFACE, 1, Theme.BORDER, 25)
-	Dim icons() As Int = Array As Int(0xE333, 0xE30A, 0xE2C7, 0xE5C3, 0xE869)
-	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_screen"), Tr("tab_files"), Tr("tab_apps"), Tr("tab_tools"))
+	Dim icons() As Int = Array As Int(0xE333, 0xE30A, 0xE2C7, 0xE5C3, 0xE869, 0xE88E)
+	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_screen"), Tr("tab_files"), Tr("tab_apps"), Tr("tab_tools"), Tr("tab_about"))
 	For i = 0 To SECTION_COUNT - 1
 		Dim b As RemoteButton = NewButton(navBar, 4 + i * 158, 4, 150, 42, "section:" & i, True)
 		b.SetCaption(names(i), 14, True)
@@ -951,6 +956,51 @@ End Sub
 Private Sub MoveScreenCursor (X As Double, Y As Double)
 	screenCursor.SetLayoutAnimated(0, X - 14, Y - 14, 28, 28)
 	screenCursor.Visible = True
+End Sub
+
+'================ About ================
+
+Private Sub BuildAbout (Page As B4XView)
+	aboutCard = xui.CreatePanel("")
+	Page.AddView(aboutCard, 0, 0, 560, 470)
+	Dim c As B4XView = aboutCard
+	c.SetColorAndBorder(Theme.SURFACE, 1, Theme.BORDER, 20)
+
+	Dim logo As B4XView = xui.CreatePanel("")
+	c.AddView(logo, 28, 28, 72, 72)
+	logo.SetColorAndBorder(Theme.ACCENT, 0, 0, 36)
+	logo.AddView(NewIconLabel(0xE333, 38, xui.Color_White), 0, 0, 72, 72)
+	c.AddView(NewLabel(Tr("app_title"), 22, True, Theme.TEXT), 118, 30, 400, 32)
+	c.AddView(NewLabel(Lang.Format("about_version", Array As String(AppInfo.VERSION)), 13, False, Theme.MUTED), 118, 62, 400, 22)
+	c.AddView(NewLabel(Tr("about_description"), 14, False, Theme.TEXT), 28, 116, 504, 44)
+
+	'Author
+	Dim author As B4XView = xui.CreatePanel("")
+	c.AddView(author, 28, 176, 504, 96)
+	author.SetColorAndBorder(Theme.SURFACE_DARK, 1, Theme.BORDER, 16)
+	Dim avatar As B4XView = xui.CreatePanel("")
+	author.AddView(avatar, 18, 18, 60, 60)
+	avatar.SetColorAndBorder(Theme.BORDER, 0, 0, 30)
+	Dim initials As B4XView = NewLabel(AppInfo.AUTHOR_INITIALS, 20, True, Theme.ACCENT)
+	initials.SetTextAlignment("CENTER", "CENTER")
+	avatar.AddView(initials, 0, 0, 60, 60)
+	author.AddView(NewLabel(Tr("about_author").ToUpperCase, 11, True, Theme.MUTED), 96, 14, 390, 18)
+	author.AddView(NewLabel(AppInfo.AUTHOR, 18, True, Theme.TEXT), 96, 32, 390, 28)
+	author.AddView(NewLabel(Tr("about_role"), 13, False, Theme.MUTED), 96, 60, 390, 22)
+
+	'Links
+	NewButton(c, 28, 292, 160, 44, "url:" & AppInfo.GITHUB_URL, False).SetCaption(Tr("about_github"), 13, True)
+	NewButton(c, 200, 292, 160, 44, "url:" & AppInfo.PORTFOLIO_URL, False).SetCaption(Tr("about_portfolio"), 13, True)
+	NewButton(c, 372, 292, 160, 44, "url:" & AppInfo.REPOSITORY_URL, False).SetCaption(Tr("about_project"), 13, True)
+
+	c.AddView(NewLabel(Tr("about_features"), 12, False, Theme.MUTED), 28, 352, 504, 60)
+	c.AddView(NewLabel(Lang.Format("about_footer", Array As String(AppInfo.YEAR, AppInfo.AUTHOR, AppInfo.LICENSE)), 12, False, Theme.MUTED), 28, 420, 504, 30)
+End Sub
+
+Private Sub LayoutAbout (Width As Int, Height As Int)
+	Dim s As Float = Min(1, (Height - 16) / 470)
+	aboutCard.SetLayoutAnimated(0, (Width - 560) / 2, (Height - 470) / 2, 560, 470)
+	SetScale(aboutCard, s)
 End Sub
 
 '================ Files ================
@@ -1637,6 +1687,8 @@ Private Sub Key_Click (Button As RemoteButton)
 			If EnsureConnected Then adb.LaunchApp(arg)
 		Case "section"
 			SelectSection(arg)
+		Case "url"
+			fx.ShowExternalDocument(arg)
 		Case "sidebar"
 			SetSidebarOpen(Not(sidebarOpen))
 		Case "screen"

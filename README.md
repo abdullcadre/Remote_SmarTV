@@ -1,92 +1,128 @@
 # Smart TV Remote
 
-Wi-Fi remote control and manager for **Android TVs**, built with [B4X](https://www.b4x.com) (B4XPages).
-It talks to the TV with **ADB over the network** (port 5555), so it works with TVs that
-have no official remote app — for example many HiSilicon-based Android TVs.
+**Wi-Fi remote control and manager for Android TVs** — a phone app (Android) and a desktop app
+(Windows / macOS / Linux), built with [B4X](https://www.b4x.com) (B4XPages).
 
-- **Phone app (B4A)** — remote, touchpad, keyboard, file transfer and screen mirroring.
-- **Desktop app (B4J)** — remote with keyboard shortcuts, file manager, app manager,
-  mirroring and control with scrcpy, screenshots and screen recording.
+The app talks to the TV with **ADB over the network** (port 5555), so it works with TVs that have no
+official remote app, such as many HiSilicon-based Android TVs. The ADB protocol, RSA authentication,
+file transfer and network discovery are implemented in small, reusable modules — no external
+libraries.
 
-No external libraries for the protocol: ADB, RSA authentication, file transfer and network
-discovery are implemented in small, reusable modules with inline Java.
+> Author: **Abdull Cadre** · [GitHub](https://github.com/abdullcadre) · [Portfolio](https://abdullcadre.github.io)
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Getting started](#getting-started)
+- [How to use](#how-to-use)
+- [Connection methods](#connection-methods)
+- [Project structure](#project-structure)
+- [Reusable modules](#reusable-modules)
+- [How it works](#how-it-works)
+- [Troubleshooting](#troubleshooting)
+- [Roadmap](#roadmap)
+- [Author](#author)
+- [License](#license)
 
 ## Features
 
-### Phone (B4A)
+### Phone app (B4A)
 
-- **Automatic connection** — finds TVs on the Wi-Fi and reconnects to the last used TV. No need to type an IP address.
-- **Remote** — power, mute, D-pad with OK, numeric keypad, volume, channels, home, back, play/pause, SETUP / SOURCE / EXIT / CH-LIST, YouTube / Netflix / Prime Video.
-- **Real state** — mute, play/pause, volume and power icons follow what the TV is doing.
-- **Touchpad** — swipe to move, tap for OK, long press for Back.
-- **Keyboard** — type on the TV with the phone keyboard, live.
-- **Files** — browse the TV storage, save TV files on the phone (`Download/SmartTVRemote`) and send phone files to the TV.
-- **Mirror** — see the TV screen (~1 frame/s) and tap or swipe on it.
-- Dark UI, ripple and haptic feedback, dark system bars.
+| Tab | What it does |
+|---|---|
+| **Home** | Remote: power, mute, D-pad + OK, numeric keypad, volume, channels, home, back, play/pause, SETUP / SOURCE / EXIT / CH-LIST, YouTube / Netflix / Prime Video. Mute, play/pause, volume and power icons follow the **real TV state**. |
+| **Mouse** | Touchpad: swipe to move, tap = OK, long press = Back. |
+| **Keyboard** | Type on the TV with the phone keyboard, live (backspace and auto-correct included). |
+| **Files** | Browse the TV storage, create folders, rename and delete (long press), save TV files on the phone (`Download/SmartTVRemote`) and send phone files to the **open TV folder**. |
+| **Mirror** | See the TV screen and tap or swipe on it. |
+| **About** | App version, author and links. |
 
-### Desktop (B4J)
+Automatic connection (finds the TV on the Wi-Fi and reconnects to the last one), dark UI with ripple and
+haptic feedback, dark system bars.
 
-- **Sidebar** with the TVs found on the network, manual IP and language.
-- **Remote** with keyboard shortcuts: arrows = D-pad, Enter = OK, Esc = Back, Home, +/- = volume, M = mute, Space = play/pause. Send text to the TV.
-- **Files** — two panes (computer / TV): transfer with buttons, double-click or **drag and drop** from the file explorer. Delete files on the TV.
-- **Apps** — list user or system apps, open, force stop, uninstall, **install APKs** (button or drag and drop).
-- **Tools** — mirror and control the TV with **scrcpy** (mouse and keyboard work directly in the scrcpy window), screenshots (`Pictures/SmartTVRemote`) and screen recording (`Videos/SmartTVRemote`).
+### Desktop app (B4J)
+
+| Section | What it does |
+|---|---|
+| **Remote** | Remote control with keyboard shortcuts (arrows, Enter, Esc, Home, +/-, M, Space) and text input. |
+| **Screen** | The TV screen inside the app, controlled like a remote desktop: click = tap, drag = swipe, right click = Back, middle click = Home, wheel = scroll, typing writes on the TV. |
+| **Files** | Two panes (computer / TV): transfer with buttons, double-click or drag and drop from the file explorer; new folder, rename, delete. |
+| **Apps** | List user or system apps, open, force stop, uninstall, install APKs (button or drag and drop). |
+| **Tools** | Smooth mirroring and control with [scrcpy](https://github.com/Genymobile/scrcpy), screenshots (`Pictures/SmartTVRemote`) and screen recording (`Videos/SmartTVRemote`). |
+| **About** | App version, author and links. |
+
+The sidebar with the TVs hides after connecting; the TV button at the top right shows it again.
+The window fits the screen and the content scales down on small screens.
 
 ### Both
 
-- **Languages**: English and Portuguese (pt-PT). The default is the device language; it can be changed in the app (phone: TV picker, desktop: sidebar).
-- **Discovery**: ADB port scan, mDNS and SSDP — see [Connection methods](#connection-methods).
+- **Languages**: English and Portuguese (pt-PT). The default is the device language; it can be changed in the app.
+- **Discovery** of TVs on the Wi-Fi with three methods (port scan, mDNS, SSDP).
 
 ## Requirements
 
-**TV**
+### TV
 
 - Android TV / Google TV on the same Wi-Fi network as the phone or computer.
-- ADB over network on port 5555. On most TVs:
+- **ADB over network** enabled on port 5555:
   1. *Settings → Device preferences → About* → click **Build** 7 times to enable *Developer options*.
   2. *Developer options* → enable **USB debugging** / **Network debugging**.
-  3. On the first connection the TV asks *"Allow debugging?"* → choose **Always allow** and **OK**.
+  3. On the first connection the TV asks *"Allow debugging?"* → tick **Always allow** and press **OK**.
 
-  Check from a PC: `adb connect <tv-ip>:5555`.
+  To check from a PC: `adb connect <tv-ip>:5555`.
 
-**Development**
+### Development
 
-| Project | IDE | Libraries |
+| Project | IDE | Libraries (all internal) |
 |---|---|---|
 | `B4A/SmartTVRemote.b4a` | B4A 13+ (tested with 14.2) | Core, B4XPages, JavaObject, Phone |
-| `B4J/SmartTVRemote.b4j` | B4J 10+ | jCore, jFX, B4XPages, JavaObject, jShell |
+| `B4J/SmartTVRemote.b4j` | B4J 10+ (tested with 10.7) | jCore, jFX, B4XPages, JavaObject, jShell |
 
-All libraries are internal. For mirroring on the desktop install [scrcpy](https://github.com/Genymobile/scrcpy)
-and choose its folder in *Tools* (or add it to the PATH).
+Optional: [scrcpy](https://github.com/Genymobile/scrcpy) for smooth mirroring on the desktop.
 
 ## Getting started
 
-```
+```bash
 git clone https://github.com/abdullcadre/Remote_SmarTV.git
 ```
 
-- **Phone**: open `B4A/SmartTVRemote.b4a` and run on the phone. The app connects automatically when it finds exactly one TV; tap the TV name at the top to change TV.
-- **Desktop**: open `B4J/SmartTVRemote.b4j` and run. Click a TV in the sidebar to connect.
+1. **Phone** — open `B4A/SmartTVRemote.b4a` in B4A and run it on the phone.
+2. **Desktop** — open `B4J/SmartTVRemote.b4j` in B4J and run it.
 
 The Android manifest already contains what the app needs:
 
 ```
-AddPermission(android.permission.INTERNET)                       'ADB and discovery
-AddPermission(android.permission.CHANGE_WIFI_MULTICAST_STATE)    'mDNS
-SetApplicationAttribute(android:usesCleartextTraffic, "true")    'TV name over plain HTTP (UPnP)
+AddPermission(android.permission.INTERNET)                      'ADB and discovery
+AddPermission(android.permission.CHANGE_WIFI_MULTICAST_STATE)   'mDNS discovery
+SetApplicationAttribute(android:usesCleartextTraffic, "true")   'TV name over plain HTTP (UPnP)
 CreateResourceFromFile(Macro, Themes.DarkTheme)
 ```
+
+## How to use
+
+1. Open the app with the phone / computer on the same Wi-Fi as the TV.
+2. The app searches the network. With **one** TV it connects automatically; with several, tap / click the one you want.
+3. The first time, accept **"Allow debugging?"** on the TV (tick *Always allow*).
+4. Next time the app reconnects to the same TV on its own.
+
+To change TV: phone — tap the TV name at the top of the remote; desktop — the TV button at the top right.
+
+**Transfers**: files sent to the TV go to the folder that is open in the TV list. On the desktop,
+downloads go to the folder open in the computer pane; on the phone, to `Download/SmartTVRemote`.
 
 ## Connection methods
 
 | Method | How it is found | Status |
 |---|---|---|
-| ADB over network (port 5555) | Port scan of the /24 subnet + mDNS `_adb._tcp` | Supported |
-| Wireless debugging (Android 11+) | mDNS `_adb-tls-connect._tcp` / `_adb-tls-pairing._tcp` | Detected; pairing with code planned |
-| Android TV Remote (official protocol, port 6466) | mDNS `_androidtvremote2._tcp` | Detected; pairing planned |
+| ADB over network (port 5555) | Port scan of the /24 subnet + mDNS `_adb._tcp` | ✅ Supported |
+| Wireless debugging (Android 11+) | mDNS `_adb-tls-connect._tcp` / `_adb-tls-pairing._tcp` | 🔍 Detected — pairing planned |
+| Android TV Remote (official protocol, port 6466) | mDNS `_androidtvremote2._tcp` | 🔍 Detected — pairing planned |
 
-TVs are listed with the services they offer. TVs that only offer a method that needs pairing
-are shown greyed out with an explanation.
+Each TV is listed with the services it offers. TVs that only offer a method that needs pairing are shown
+greyed out with an explanation.
 
 ## Project structure
 
@@ -95,19 +131,23 @@ Remote_SmarTV/
 ├── B4A/SmartTVRemote.b4a     Android project
 ├── B4J/SmartTVRemote.b4j     Desktop project
 ├── B4XMainPage.bas           Creates MobileRemote (B4A) or DesktopApp (B4J)
-├── MobileRemote.bas          Phone UI: remote, touchpad, keyboard, files, mirror, TV picker
-├── DesktopApp.bas            Desktop UI: sidebar, remote, files, apps, tools
-├── AdbClient.bas             ADB client: connection, RSA auth, shell, queries, screenshots, files, APK install
-├── TvDiscovery.bas           Finds TVs: port scan + mDNS + SSDP names
-├── TvStateParser.bas         Parses mute / playback / volume / power from dumpsys
+├── MobileRemote.bas          Phone UI
+├── DesktopApp.bas            Desktop UI
+├── AdbClient.bas             ADB client: connection, RSA auth, shell, screenshots, files, APK install
+├── TvDiscovery.bas           TV discovery: port scan + mDNS + SSDP
+├── TvStateParser.bas         Mute / playback / volume / power from dumpsys
 ├── RemoteButton.bas          Rounded button with ripple and haptic feedback
 ├── TvKeys.bas                Android KeyEvent codes
 ├── Theme.bas                 Colour palette
-├── Lang.bas                  UI texts (en, pt) and language preference
+├── Lang.bas                  UI texts (en, pt-PT) and language preference
+├── AppInfo.bas               Version, author and links (About screens)
 ├── TvStore.bas               Last TV and settings
-├── SystemBars.bas            Dark status / navigation bars, edge-to-edge insets (Android)
+├── SystemBars.bas            Dark status / navigation bars (Android)
 └── tools/tv-scrcpy.bat       Connect and mirror the TV from a Windows PC
 ```
+
+All modules live in the repository root and are shared by both projects with relative paths, as in the
+standard B4XPages template. `MobileRemote` is only in the B4A project and `DesktopApp` only in the B4J one.
 
 ## Reusable modules
 
@@ -116,7 +156,7 @@ Remote_SmarTV/
 ```vb
 Private adb As AdbClient
 adb.Initialize(Me, "Tv")
-adb.Connect("192.168.1.132", adb.DEFAULT_PORT, xui.DefaultFolder) 'key pair is stored in this folder
+adb.Connect("192.168.1.132", adb.DEFAULT_PORT, xui.DefaultFolder) 'the RSA key pair is stored here
 
 Private Sub Tv_Connected
     adb.SendKey(TvKeys.DPAD_RIGHT)
@@ -126,7 +166,7 @@ End Sub
 
 Private Sub Tv_FolderListed (Tag As String, Folder As AdbFolder)
     For Each e As AdbFileEntry In Folder.Entries
-        Log(e.Name & " " & e.Size)
+        Log(e.Name & "  " & e.Size)
     Next
 End Sub
 
@@ -137,22 +177,20 @@ End Sub
 
 | Member | Description |
 |---|---|
-| `Connect(Host, Port, KeyFolder)` / `Close` | Connects and authenticates (RSA 2048 key created on first use). |
-| `Shell(Command)` / `SendKey(Code)` / `TypeText(Text)` | Shell commands. |
-| `LaunchApp(Package)` | Opens an app (TV launcher first). |
-| `Query(Command, Tag)` | Runs a command and returns its output in `QueryResult`. |
+| `Connect(Host, Port, KeyFolder)` / `Close` / `IsConnected` | Connection and RSA authentication (2048-bit key created on first use). |
+| `Shell(Command)` / `SendKey(Code)` / `TypeText(Text)` / `LaunchApp(Package)` | Commands on the TV. |
+| `Query(Command, Tag)` | Runs a command; output in `QueryResult`. |
 | `CaptureScreen` | PNG screenshot in `Screenshot`. |
 | `ListFolder(Path, Tag)` | Folder listing in `FolderListed` (folders first). |
 | `Download(RemotePath, OutputStream, Size, Tag)` | TV → stream, with `TransferProgress` / `TransferCompleted`. |
 | `Upload(InputStream, Size, RemotePath, Tag)` | Stream → TV. |
 | `InstallApk(InputStream, Size, Tag)` | Uploads and runs `pm install -r`. |
-| `JoinPath`, `ParentPath`, `QuoteArg`, `QuoteText` | Helpers. |
+| `MakeFolder` / `DeletePath` / `RenamePath` | File operations (result in `QueryResult`, contains `OK_MARK` on success). |
+| `JoinPath`, `ParentPath`, `IsValidName`, `QuoteArg`, `QuoteText` | Helpers. |
 
-Events: `Connected`, `Error (Message)`, `Status (Code)`, `QueryResult (Tag, Output)`,
-`Screenshot (Png() As Byte)`, `FolderListed (Tag, Folder As AdbFolder)`,
-`TransferProgress (Transfer As AdbTransfer)`, `TransferCompleted (Transfer As AdbTransfer)`.
-
-File transfer uses the ADB *sync* protocol (`LIST`, `RECV`, `SEND`) with per-stream flow control.
+Events: `Connected`, `Error (Message)`, `Status (Code)`, `QueryResult (Tag, Output)`, `Screenshot (Png() As Byte)`,
+`FolderListed (Tag, Folder As AdbFolder)`, `TransferProgress (Transfer As AdbTransfer)`,
+`TransferCompleted (Transfer As AdbTransfer)`.
 
 ### TvDiscovery
 
@@ -180,18 +218,33 @@ Private Sub Key_Click (Button As RemoteButton)
 End Sub
 ```
 
+`SetIcon`, `SetCaption`, `SetTextColor` and `SetBackground` return the button, so calls can be chained.
+
 ### Lang
 
 ```vb
-Lang.Get("connect")                      'text in the current language
-Lang.Format("connected_to", Array As String(ip))
-Lang.SetPreference("pt")                  '"auto" = device language
+Lang.Get("connect")                                  'text in the current language
+Lang.Format("connected_to", Array As String(ip))     '{0}, {1}... placeholders
+Lang.SetPreference("pt")                             '"auto" = device language
 ```
 
-## B4X notes (lessons learned)
+## How it works
 
-- `KeyCodes` and `Power` are reserved in B4A — modules and variables use other names (`TvKeys`, `POWER_BUTTON`).
-- Code module constants cannot be used in `Select Case`; compare them with `If`.
+- **ADB protocol** — `CNXN`, `AUTH`, `OPEN`, `WRTE`, `OKAY`, `CLSE` messages over TCP. The app signs the TV's
+  token with its private key; if the TV does not know the key yet, it sends the public key and the TV shows the
+  authorization dialog.
+- **Keys and text** — `input keyevent <code>` and `input text`.
+- **Real state** — one `dumpsys audio | media_session | power` query every 3 s, parsed by `TvStateParser`.
+- **Screen** — `exec:screencap -p` returns a PNG; frames are requested one after the other (about 1–3 per second,
+  depending on the TV). For smooth video the desktop uses scrcpy.
+- **Files** — ADB *sync* protocol (`LIST`, `RECV`, `SEND`) with per-stream flow control.
+- **Discovery** — parallel TCP connects to port 5555 on the local /24 subnet, mDNS PTR queries and an SSDP
+  `M-SEARCH` to read the TV's `<friendlyName>`.
+
+### B4X notes
+
+- `KeyCodes` and `Power` are reserved in B4A, so the module is `TvKeys` and the key is `POWER_BUTTON`.
+- Code module constants cannot be used in `Select Case`; they are compared with `If`.
 - `CallSub` passes at most two arguments, so events with more data use types (`AdbFolder`, `AdbTransfer`, `TvDevice`).
 
 ## Troubleshooting
@@ -201,22 +254,33 @@ Lang.SetPreference("pt")                  '"auto" = device language
 | No TV found | Same Wi-Fi? Network debugging enabled? Try `adb connect <ip>:5555` from a PC. |
 | `socket failed: EPERM` | `INTERNET` permission missing from the manifest. |
 | Name shows "Android TV" | `usesCleartextTraffic` missing, or the TV has no UPnP service. |
-| "The TV refused the authorization" | Accept the dialog on the TV, or revoke USB debugging authorizations on the TV and try again. |
+| "The TV refused the authorization" | Accept the dialog on the TV, or revoke the USB debugging authorizations on the TV and try again. |
 | A button does nothing | Some TVs ignore certain key codes (e.g. SETUP, SOURCE). Change the code in `TvKeys`. |
 | Files: "Permission denied" | Some folders are protected; use `/sdcard/`. |
 | Recording does nothing | Some TVs do not include `screenrecord`. |
 | scrcpy does not open | Choose the scrcpy folder in *Tools*, or add scrcpy to the PATH. |
+| The Screen section is slow | It uses screenshots; use *Smooth video (scrcpy)* for real-time video. |
 
-## Security note
-
-ADB gives full control of the TV. Only enable network debugging on networks you trust,
-and disable it when you no longer need it.
+**Security**: ADB gives full control of the TV. Only enable network debugging on networks you trust and disable it
+when you no longer need it.
 
 ## Roadmap
 
-- Pairing for wireless debugging (Android 11+, 6-digit code).
-- Pairing for the official Android TV Remote protocol (port 6466).
+- [ ] Pairing for wireless debugging (Android 11+, 6-digit code).
+- [ ] Pairing for the official Android TV Remote protocol (port 6466).
+- [ ] Choose the download folder on the phone.
+
+See [CHANGELOG.md](CHANGELOG.md) for the version history.
+
+## Author
+
+**Abdull Cadre** — front-end and back-end developer.
+
+- GitHub: [@abdullcadre](https://github.com/abdullcadre)
+- Portfolio: [abdullcadre.github.io](https://abdullcadre.github.io)
+
+Suggestions and pull requests are welcome.
 
 ## License
 
-[MIT](LICENSE) © Abdull Cadre
+[MIT](LICENSE) © 2026 Abdull Cadre

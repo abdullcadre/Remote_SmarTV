@@ -6,19 +6,20 @@ Library3=javaobject
 Library4=phone
 ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.DarkTheme)~\n~'End of default text.~\n~'Network access to the TV (ADB over TCP and UPnP discovery)~\n~AddPermission(android.permission.INTERNET)~\n~'mDNS discovery (wireless debugging / Android TV Remote)~\n~AddPermission(android.permission.CHANGE_WIFI_MULTICAST_STATE)~\n~'The TV name is read from its UPnP description over plain HTTP~\n~SetApplicationAttribute(android:usesCleartextTraffic, "true")~\n~
 Module1=|relative|..\AdbClient
-Module10=|relative|..\TvStateParser
-Module11=|relative|..\TvStore
-Module2=|relative|..\B4XMainPage
-Module3=|relative|..\Lang
-Module4=|relative|..\MobileRemote
-Module5=|relative|..\RemoteButton
-Module6=|relative|..\SystemBars
-Module7=|relative|..\Theme
-Module8=|relative|..\TvDiscovery
-Module9=|relative|..\TvKeys
+Module2=|relative|..\AppInfo
+Module3=|relative|..\B4XMainPage
+Module4=|relative|..\Lang
+Module5=|relative|..\MobileRemote
+Module6=|relative|..\RemoteButton
+Module7=|relative|..\SystemBars
+Module8=|relative|..\Theme
+Module9=|relative|..\TvDiscovery
+Module10=|relative|..\TvKeys
+Module11=|relative|..\TvStateParser
+Module12=|relative|..\TvStore
 NumberOfFiles=0
 NumberOfLibraries=4
-NumberOfModules=11
+NumberOfModules=12
 Version=14.2
 @EndOfDesignText@
 #Region  Project Attributes 

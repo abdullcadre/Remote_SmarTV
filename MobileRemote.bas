@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'MobileRemote - phone user interface (B4A only).
 'Tabs: Home (remote), Mouse (touchpad), Keyboard (phone keyboard), Files (TV <-> phone),
-'Mirror (TV screen). Created by B4XMainPage, which forwards the page events.
+'Mirror (TV screen), About (app and author). Created by B4XMainPage, which forwards the page events.
 '
 'Uses: AdbClient, TvDiscovery, TvStateParser, RemoteButton, TvKeys, Theme, Lang, TvStore,
 'SystemBars. Libraries: Core, B4XPages, JavaObject, Phone (ContentChooser).
@@ -41,12 +41,13 @@ Sub Class_Globals
 	Private Const TAB_KEYBOARD As Int = 2
 	Private Const TAB_FILES As Int = 3
 	Private Const TAB_MIRROR As Int = 4
-	Private Const TAB_COUNT As Int = 5
+	Private Const TAB_ABOUT As Int = 5
+	Private Const TAB_COUNT As Int = 6
 	Private currentTab As Int
-	Private pages(5) As B4XView
-	Private navButtons(5) As RemoteButton
-	Private navIcons(5) As B4XView
-	Private navLabels(5) As B4XView
+	Private pages(6) As B4XView
+	Private navButtons(6) As RemoteButton
+	Private navIcons(6) As B4XView
+	Private navLabels(6) As B4XView
 
 	'Home (remote)
 	Private chipDot, chipName, lblStatus, lblVolume As B4XView
@@ -149,6 +150,7 @@ Private Sub BuildUI
 	BuildKeyboard(pages(TAB_KEYBOARD))
 	BuildFiles(pages(TAB_FILES))
 	BuildMirror(pages(TAB_MIRROR))
+	BuildAbout(pages(TAB_ABOUT))
 	BuildNavigation
 	BuildPicker
 	SetNumericMode(False)
@@ -793,18 +795,77 @@ Private Sub MirrorTouch_Touch (Action As Int, X As Float, Y As Float)
 	End If
 End Sub
 
+'================ About ================
+
+Private Sub BuildAbout (Page As B4XView)
+	Dim w As Int = Page.Width
+	Dim cw As Int = Min(w - 32dip, 420dip)
+	Dim left As Int = (w - cw) / 2
+	Dim y As Int = 24dip
+
+	'App
+	Dim logo As B4XView = xui.CreatePanel("")
+	Page.AddView(logo, (w - 84dip) / 2, y, 84dip, 84dip)
+	logo.SetColorAndBorder(Theme.ACCENT, 0, 0, 42dip)
+	logo.AddView(NewIconLabel(0xE333, 44, xui.Color_White), 0, 0, 84dip, 84dip)
+	y = y + 96dip
+	Page.AddView(NewLabel(Tr("app_title"), 22, True, Theme.TEXT), left, y, cw, 32dip)
+	y = y + 32dip
+	Page.AddView(NewLabel(Lang.Format("about_version", Array As String(AppInfo.VERSION)), 13, False, Theme.MUTED), left, y, cw, 22dip)
+	y = y + 26dip
+	Dim desc As B4XView = NewLabel(Tr("about_description"), 14, False, Theme.TEXT)
+	Page.AddView(desc, left, y, cw, 44dip)
+	y = y + 60dip
+
+	'Author card
+	Dim card As B4XView = xui.CreatePanel("")
+	Page.AddView(card, left, y, cw, 96dip)
+	card.SetColorAndBorder(Theme.SURFACE, 1dip, Theme.BORDER, 20dip)
+	Dim avatar As B4XView = xui.CreatePanel("")
+	card.AddView(avatar, 16dip, 18dip, 60dip, 60dip)
+	avatar.SetColorAndBorder(Theme.BORDER, 0, 0, 30dip)
+	avatar.AddView(NewLabel(AppInfo.AUTHOR_INITIALS, 20, True, Theme.ACCENT), 0, 0, 60dip, 60dip)
+	Dim caption As B4XView = NewLabel(Tr("about_author").ToUpperCase, 11, True, Theme.MUTED)
+	caption.SetTextAlignment("CENTER", "LEFT")
+	card.AddView(caption, 92dip, 16dip, cw - 108dip, 18dip)
+	Dim name As B4XView = NewLabel(AppInfo.AUTHOR, 18, True, Theme.TEXT)
+	name.SetTextAlignment("CENTER", "LEFT")
+	card.AddView(name, 92dip, 34dip, cw - 108dip, 28dip)
+	Dim role As B4XView = NewLabel(Tr("about_role"), 13, False, Theme.MUTED)
+	role.SetTextAlignment("CENTER", "LEFT")
+	card.AddView(role, 92dip, 60dip, cw - 108dip, 22dip)
+	y = y + 112dip
+
+	'Links
+	NewButton(Page, left, y, cw, 48dip, "url:" & AppInfo.GITHUB_URL, False).SetCaption(Tr("about_github"), 14, True)
+	y = y + 56dip
+	NewButton(Page, left, y, cw, 48dip, "url:" & AppInfo.PORTFOLIO_URL, False).SetCaption(Tr("about_portfolio"), 14, True)
+	y = y + 56dip
+	NewButton(Page, left, y, cw, 48dip, "url:" & AppInfo.REPOSITORY_URL, False).SetCaption(Tr("about_project"), 14, True)
+	y = y + 64dip
+
+	Dim footer As B4XView = NewLabel(Lang.Format("about_footer", Array As String(AppInfo.YEAR, AppInfo.AUTHOR, AppInfo.LICENSE)), 12, False, Theme.MUTED)
+	Page.AddView(footer, left, Min(y, Page.Height - 48dip), cw, 40dip)
+End Sub
+
+Private Sub OpenUrl (Url As String)
+	Dim i As Intent
+	i.Initialize(i.ACTION_VIEW, Url)
+	StartActivity(i)
+End Sub
+
 '================ Bottom navigation ================
 
 Private Sub BuildNavigation
 	Dim nav As B4XView = AddSurface(Root, 12dip, insetTop + pageHeight + 6dip, Root.Width - 24dip, navHeight - 14dip)
-	Dim icons() As Int = Array As Int(0xE88A, 0xE323, 0xE312, 0xE2C7, 0xE307)
-	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_mouse"), Tr("tab_keyboard"), Tr("tab_files"), Tr("tab_mirror"))
+	Dim icons() As Int = Array As Int(0xE88A, 0xE323, 0xE312, 0xE2C7, 0xE307, 0xE88E)
+	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_mouse"), Tr("tab_keyboard"), Tr("tab_files"), Tr("tab_mirror"), Tr("tab_about"))
 	Dim tw As Int = nav.Width / TAB_COUNT
 	For i = 0 To TAB_COUNT - 1
 		Dim b As RemoteButton = NewButton(nav, i * tw + 3dip, 4dip, tw - 6dip, nav.Height - 8dip, "tab:" & i, True)
-		Dim icon As B4XView = NewIconLabel(icons(i), 24, Theme.TEXT)
+		Dim icon As B4XView = NewIconLabel(icons(i), 22, Theme.TEXT)
 		b.Base.AddView(icon, 0, 4dip, b.Base.Width, b.Base.Height * 0.55)
-		Dim caption As B4XView = NewLabel(names(i), 10, True, Theme.TEXT)
+		Dim caption As B4XView = NewLabel(names(i), 9, True, Theme.TEXT)
 		b.Base.AddView(caption, 0, b.Base.Height * 0.55, b.Base.Width, b.Base.Height * 0.4)
 		navButtons(i) = b
 		navIcons(i) = icon
@@ -1007,6 +1068,8 @@ Private Sub Key_Click (Button As RemoteButton)
 			SelectDevice(devices.Get(arg))
 		Case "picker"
 			HandlePickerAction(arg)
+		Case "url"
+			OpenUrl(arg)
 		Case "language"
 			Lang.SetPreference(Lang.NextPreference)
 			BuildUI

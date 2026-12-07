@@ -3,29 +3,38 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.0] - 2026-12-07
+
+### Added
+- About screen on the phone (new tab) and on the desktop (new section): version, author, links and license.
+- `AppInfo` module with the version, author and links.
+- Desktop: **Screen** section — the TV screen inside the app, controlled with mouse and keyboard
+  (click, drag, long press, right click = Back, wheel = scroll, typing).
+- File operations on the TV: new folder, rename and delete (phone: long press; desktop: toolbar).
+  New folder on the computer pane.
+
+### Changed
+- Desktop: the sidebar with the TVs hides after connecting; a TV button at the top right shows it again.
+- Desktop: the window fits the screen size and the content scales down on small screens.
+- The upload target folder is shown before sending files.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
-- Desktop app (B4J) with its own interface: sidebar with TVs, remote with keyboard shortcuts,
-  file manager (two panes, drag and drop), app manager (open, force stop, uninstall, install APK),
-  scrcpy launcher for mirroring and mouse / keyboard control, screenshots and screen recording.
+- Desktop app (B4J): sidebar with TVs, remote with keyboard shortcuts, two-pane file manager with drag and drop,
+  app manager (open, force stop, uninstall, install APK), scrcpy launcher, screenshots and screen recording.
 - Phone: Files tab to browse the TV, save TV files on the phone and send phone files to the TV.
-- `AdbClient`: folder listing, download, upload and APK install (ADB sync protocol with
-  per-stream flow control).
-- `TvDiscovery`: mDNS discovery of ADB, wireless debugging and Android TV Remote services;
-  devices report their services (`TvDevice.Services`).
-- Language choice (Automatic / English / Portuguese), saved in the settings.
+- `AdbClient`: folder listing, download, upload and APK install (ADB sync protocol).
+- `TvDiscovery`: mDNS discovery of ADB, wireless debugging and Android TV Remote services.
+- Language choice (Automatic / English / Portuguese).
 
 ### Changed
-- `B4XMainPage` now only creates `MobileRemote` (B4A) or `DesktopApp` (B4J).
+- `B4XMainPage` only creates `MobileRemote` (B4A) or `DesktopApp` (B4J).
 - `KeyCodes` module renamed to `TvKeys` (B4A already has a `KeyCodes` object).
-- Events with more than two values use types (`AdbFolder`, `AdbTransfer`, `TvDevice`).
 
 ## [1.0.0] - 2026-12-05
 
 ### Added
-- ADB over Wi-Fi client with RSA authentication (`AdbClient`).
-- Automatic TV discovery: port scan + SSDP friendly names (`TvDiscovery`).
-- Auto-connect to the last used TV; TV picker with manual IP.
+- ADB over Wi-Fi client with RSA authentication, automatic TV discovery and auto-connect.
 - Remote, real TV state, touchpad, phone keyboard and screen mirroring.
 - Reusable `RemoteButton`, dark system bars, English and Portuguese texts.
