@@ -62,7 +62,7 @@ Sub Class_Globals
 	Private sections(7) As B4XView
 
 	'Marquee
-	Private marquee As MarqueeSettings
+	Private mqSettings As MarqueeSettings
 	Private marqueeForm, marqueeSide, previewBox, previewText As B4XView
 	Private txtMarquee As TextArea
 	Private sliderSpeed, sliderSize As Slider
@@ -977,7 +977,7 @@ End Sub
 '================ Marquee (scrolling text on the TV) ================
 
 Private Sub BuildMarquee (Page As B4XView)
-	marquee = MarqueeCommand.LoadSettings
+	mqSettings = MarqueeCommand.LoadSettings
 
 	'--- left: the form
 	marqueeForm = xui.CreatePanel("")
@@ -988,7 +988,7 @@ Private Sub BuildMarquee (Page As B4XView)
 	txtMarquee.Initialize("MarqueeArea")
 	txtMarquee.PromptText = Tr("marquee_placeholder")
 	txtMarquee.WrapText = True
-	txtMarquee.Text = marquee.Text
+	txtMarquee.Text = mqSettings.Text
 	txtMarquee.Style = "-fx-control-inner-background: #1C1C1E; -fx-background-color: #1C1C1E; -fx-text-fill: #E5E5EA; " & _
 		"-fx-prompt-text-fill: #8E8E93; -fx-background-radius: 12; -fx-border-color: #2C2C2E; -fx-border-radius: 12; -fx-font-size: 15px;"
 	f.AddView(txtMarquee, 0, 38, 470, 92)
@@ -998,7 +998,7 @@ Private Sub BuildMarquee (Page As B4XView)
 	sliderSpeed.Initialize("SpeedSlider")
 	sliderSpeed.MinValue = MarqueeCommand.MIN_SPEED
 	sliderSpeed.MaxValue = MarqueeCommand.MAX_SPEED
-	sliderSpeed.Value = marquee.Speed
+	sliderSpeed.Value = mqSettings.Speed
 	f.AddView(sliderSpeed, 0, 164, 470, 24)
 
 	lblSize = NewLabel("", 13, True, Theme.MUTED)
@@ -1006,7 +1006,7 @@ Private Sub BuildMarquee (Page As B4XView)
 	sliderSize.Initialize("SizeSlider")
 	sliderSize.MinValue = MarqueeCommand.MIN_SIZE
 	sliderSize.MaxValue = MarqueeCommand.MAX_SIZE
-	sliderSize.Value = marquee.SizePercent
+	sliderSize.Value = mqSettings.SizePercent
 	f.AddView(sliderSize, 0, 222, 470, 24)
 
 	f.AddView(NewLabel(Tr("marquee_text_color"), 13, True, Theme.MUTED), 0, 258, 470, 22)
@@ -1096,24 +1096,24 @@ Private Sub FontRow (Parent As B4XView, Top As Int) As List
 End Sub
 
 Private Sub UpdateMarqueeUI
-	lblSpeed.Text = Lang.Format("marquee_speed", Array As String(marquee.Speed))
-	lblSize.Text = Lang.Format("marquee_size", Array As String(marquee.SizePercent))
+	lblSpeed.Text = Lang.Format("marquee_speed", Array As String(mqSettings.Speed))
+	lblSize.Text = Lang.Format("marquee_size", Array As String(mqSettings.SizePercent))
 	Dim textPalette() As Int = MarqueeCommand.TextColors
 	Dim backPalette() As Int = MarqueeCommand.BackColors
-	MarkColors(fgButtons, textPalette, marquee.TextColor)
-	MarkColors(bgButtons, backPalette, marquee.BackColor)
-	SetToggle(btnLeft, marquee.RightToLeft)
-	SetToggle(btnRight, Not(marquee.RightToLeft))
-	SetToggle(btnRepeat, marquee.Repeat)
-	SetToggle(btnOnce, Not(marquee.Repeat))
+	MarkColors(fgButtons, textPalette, mqSettings.TextColor)
+	MarkColors(bgButtons, backPalette, mqSettings.BackColor)
+	SetToggle(btnLeft, mqSettings.RightToLeft)
+	SetToggle(btnRight, Not(mqSettings.RightToLeft))
+	SetToggle(btnRepeat, mqSettings.Repeat)
+	SetToggle(btnOnce, Not(mqSettings.Repeat))
 	For i = 0 To fontButtons.Size - 1
 		Dim fontButton As RemoteButton = fontButtons.Get(i)
-		SetToggle(fontButton, i = marquee.FontIndex)
+		SetToggle(fontButton, i = mqSettings.FontIndex)
 	Next
 	'preview: same colours, text height in proportion to the preview height
-	previewBox.SetColorAndBorder(marquee.BackColor, 1, Theme.BORDER, 12)
-	previewText.TextColor = marquee.TextColor
-	previewText.Font = MarqueeCommand.LoadFont(marquee.FontIndex, Max(10, 236 * marquee.SizePercent / 100 * 0.8))
+	previewBox.SetColorAndBorder(mqSettings.BackColor, 1, Theme.BORDER, 12)
+	previewText.TextColor = mqSettings.TextColor
+	previewText.Font = MarqueeCommand.LoadFont(mqSettings.FontIndex, Max(10, 236 * mqSettings.SizePercent / 100 * 0.8))
 	Dim text As String = txtMarquee.Text.Trim
 	If text = "" Then text = Tr("marquee_placeholder")
 	previewText.Text = text.Replace(CRLF, "   ")
@@ -1150,15 +1150,15 @@ End Sub
 
 Private Sub SpeedSlider_ValueChange (Value As Double)
 	Dim v As Int = Round(Value)
-	If v = marquee.Speed Then Return
-	marquee.Speed = v
+	If v = mqSettings.Speed Then Return
+	mqSettings.Speed = v
 	MarqueeSettingsChanged
 End Sub
 
 Private Sub SizeSlider_ValueChange (Value As Double)
 	Dim v As Int = Round(Value)
-	If v = marquee.SizePercent Then Return
-	marquee.SizePercent = v
+	If v = mqSettings.SizePercent Then Return
+	mqSettings.SizePercent = v
 	MarqueeSettingsChanged
 End Sub
 
@@ -1166,8 +1166,8 @@ Private Sub HandleMarqueeAction (Command As String)
 	Dim parts() As String = Regex.Split(":", Command)
 	Select parts(0)
 		Case "play"
-			marquee.Text = txtMarquee.Text.Trim
-			If marquee.Text = "" Then
+			mqSettings.Text = txtMarquee.Text.Trim
+			If mqSettings.Text = "" Then
 				lblMarqueeStatus.Text = Tr("marquee_empty")
 				Return
 			End If
@@ -1183,21 +1183,21 @@ Private Sub HandleMarqueeAction (Command As String)
 			marqueePlaying = False
 			SendMarquee("close")
 		Case "left", "right"
-			marquee.RightToLeft = (parts(0) = "left")
+			mqSettings.RightToLeft = (parts(0) = "left")
 			MarqueeSettingsChanged
 		Case "repeat", "once"
-			marquee.Repeat = (parts(0) = "repeat")
+			mqSettings.Repeat = (parts(0) = "repeat")
 			MarqueeSettingsChanged
 		Case "fg"
 			Dim textColors() As Int = MarqueeCommand.TextColors
-			marquee.TextColor = textColors(parts(1))
+			mqSettings.TextColor = textColors(parts(1))
 			MarqueeSettingsChanged
 		Case "bg"
 			Dim backColors() As Int = MarqueeCommand.BackColors
-			marquee.BackColor = backColors(parts(1))
+			mqSettings.BackColor = backColors(parts(1))
 			MarqueeSettingsChanged
 		Case "font"
-			marquee.FontIndex = MarqueeCommand.CheckFont(parts(1))
+			mqSettings.FontIndex = MarqueeCommand.CheckFont(parts(1))
 			MarqueeSettingsChanged
 		Case "chooseapk"
 			ChooseMarqueeApk
@@ -1210,21 +1210,21 @@ End Sub
 'Saves the choices and, while playing, updates the TV after a short pause.
 Private Sub MarqueeSettingsChanged
 	UpdateMarqueeUI
-	MarqueeCommand.SaveSettings(marquee)
+	MarqueeCommand.SaveSettings(mqSettings)
 	If marqueePlaying = False Then Return
 	marqueeUpdateId = marqueeUpdateId + 1
 	Dim myId As Int = marqueeUpdateId
 	Sleep(350)
 	If myId <> marqueeUpdateId Then Return
-	marquee.Text = txtMarquee.Text.Trim
-	If marquee.Text <> "" Then SendMarquee("update")
+	mqSettings.Text = txtMarquee.Text.Trim
+	If mqSettings.Text <> "" Then SendMarquee("update")
 End Sub
 
 Private Sub SendMarquee (Command As String)
 	If EnsureConnected = False Then Return
-	MarqueeCommand.SaveSettings(marquee)
+	MarqueeCommand.SaveSettings(mqSettings)
 	marqueePending = Command
-	adb.Query(MarqueeCommand.Build(Command, marquee), MarqueeCommand.COMMAND_TAG)
+	adb.Query(MarqueeCommand.Build(Command, mqSettings), MarqueeCommand.COMMAND_TAG)
 End Sub
 
 Private Sub MarqueeResult (Output As String)
@@ -1279,7 +1279,7 @@ Private Sub MarqueeInstalled (Transfer As AdbTransfer)
 		Return
 	End If
 	lblMarqueeStatus.Text = Tr("marquee_installed")
-	If marqueePending <> "" Then adb.Shell(MarqueeCommand.Build(marqueePending, marquee))
+	If marqueePending <> "" Then adb.Shell(MarqueeCommand.Build(marqueePending, mqSettings))
 End Sub
 
 '================ About ================
