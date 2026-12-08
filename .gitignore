@@ -30,3 +30,8 @@ desktop.ini
 .DS_Store
 .vscode/
 .idea/
+
+# ---- Third-party fonts (Dotline: freeware, non-commercial, no redistribution) ----
+# Download them yourself (see README: Fonts)
+B4A/Files/dotline_*.ttf
+B4J/Files/dotline_*.ttf

@@ -8,7 +8,7 @@ Version=9.85
 'Change these values in one place.
 
 Sub Process_Globals
-	Public Const VERSION As String = "1.2.0"
+	Public Const VERSION As String = "1.3.0"
 	Public Const AUTHOR As String = "Abdull Cadre"
 	Public Const AUTHOR_INITIALS As String = "AC"
 	Public Const YEAR As String = "2026"

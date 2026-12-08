@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.0] - 2026-12-08
+
+### Added
+- **Marquee**: full screen scrolling text on the TV, controlled from the phone (new tab) and the desktop
+  (new section with preview): text, speed, size, text and background colours, direction, repeat or once,
+  play / pause / stop / close.
+- `Marquee` activity (shown on the TV, Android TV launcher entry "Letreiro") and `MarqueeCommand` module.
+- Automatic installation of the app on the TV when the Marquee is used for the first time.
+
+### Changed
+- Phone: the About screen opens from the TV picker; its tab is now the Marquee.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added

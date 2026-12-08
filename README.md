@@ -38,7 +38,9 @@ libraries.
 | **Keyboard** | Type on the TV with the phone keyboard, live (backspace and auto-correct included). |
 | **Files** | Browse the TV storage, create folders, rename and delete (long press), save TV files on the phone (`Download/SmartTVRemote`) and send phone files to the **open TV folder**. |
 | **Mirror** | See the TV screen and tap or swipe on it. |
-| **About** | App version, author and links. |
+| **Marquee** | Type a text and show it **scrolling full screen on the TV**: speed, text size, text and background colours, direction, repeat or once; play / pause / stop. |
+
+**About** (version, author, links) opens from the TV picker.
 
 Automatic connection (finds the TV on the Wi-Fi and reconnects to the last one), dark UI with ripple and
 haptic feedback, dark system bars.
@@ -49,6 +51,7 @@ haptic feedback, dark system bars.
 |---|---|
 | **Remote** | Remote control with keyboard shortcuts (arrows, Enter, Esc, Home, +/-, M, Space) and text input. |
 | **Screen** | The TV screen inside the app, controlled like a remote desktop: click = tap, drag = swipe, right click = Back, middle click = Home, wheel = scroll, typing writes on the TV. |
+| **Marquee** | Scrolling text full screen on the TV, with a live preview and the same options as on the phone. |
 | **Files** | Two panes (computer / TV): transfer with buttons, double-click or drag and drop from the file explorer; new folder, rename, delete. |
 | **Apps** | List user or system apps, open, force stop, uninstall, install APKs (button or drag and drop). |
 | **Tools** | Smooth mirroring and control with [scrcpy](https://github.com/Genymobile/scrcpy), screenshots (`Pictures/SmartTVRemote`) and screen recording (`Videos/SmartTVRemote`). |
@@ -110,6 +113,24 @@ CreateResourceFromFile(Macro, Themes.DarkTheme)
 
 To change TV: phone — tap the TV name at the top of the remote; desktop — the TV button at the top right.
 
+**Marquee**: the scrolling text is a screen of this same Android app (`Marquee.bas`). The first time you press
+Play, the phone installs its own APK on the TV; the desktop installs the APK built by the B4A project
+(`B4A/Objects/SmartTVRemote.apk`) or one you choose. After that, the commands only start / update the screen.
+Back on the TV remote closes it, and it also appears in the TV launcher as **Letreiro**.
+
+### Fonts
+
+The Marquee can use the dot-matrix font **Dotline** (Light, Regular, Bold, Heavy) by Honey&Death.
+It is freeware for non-commercial use and its files may not be redistributed, so they are
+**not in this repository**. To use it:
+
+1. Download Dotline from [FontSpace](https://www.fontspace.com/dotline-font-f6023).
+2. Copy the four `.ttf` files to `B4A/Files` **and** `B4J/Files` with these names:
+   `dotline_light.ttf`, `dotline_regular.ttf`, `dotline_bold.ttf`, `dotline_heavy.ttf`.
+
+Without the files the project still builds: the Marquee uses the system bold font.
+Do not sell an APK that contains these fonts (non-commercial licence).
+
 **Transfers**: files sent to the TV go to the folder that is open in the TV list. On the desktop,
 downloads go to the folder open in the computer pane; on the phone, to `Download/SmartTVRemote`.
 
@@ -132,6 +153,8 @@ Remote_SmarTV/
 ├── B4J/SmartTVRemote.b4j     Desktop project
 ├── B4XMainPage.bas           Creates MobileRemote (B4A) or DesktopApp (B4J)
 ├── MobileRemote.bas          Phone UI
+├── Marquee.bas               Full screen scrolling text shown on the TV (B4A activity)
+├── MarqueeCommand.bas        Builds the Marquee commands and keeps its settings
 ├── DesktopApp.bas            Desktop UI
 ├── AdbClient.bas             ADB client: connection, RSA auth, shell, screenshots, files, APK install
 ├── TvDiscovery.bas           TV discovery: port scan + mDNS + SSDP
@@ -237,6 +260,9 @@ Lang.SetPreference("pt")                             '"auto" = device language
 - **Real state** — one `dumpsys audio | media_session | power` query every 3 s, parsed by `TvStateParser`.
 - **Screen** — `exec:screencap -p` returns a PNG; frames are requested one after the other (about 1–3 per second,
   depending on the TV). For smooth video the desktop uses scrcpy.
+- **Marquee** — `am start -n com.abdullcadre.smarttvremote/.marquee --es cmd play --es text ...`; the TV screen
+  animates `translationX` with an Android `ObjectAnimator` (smooth on TV processors). If the command answers that
+  the activity does not exist, the controller installs the APK and sends the command again.
 - **Files** — ADB *sync* protocol (`LIST`, `RECV`, `SEND`) with per-stream flow control.
 - **Discovery** — parallel TCP connects to port 5555 on the local /24 subnet, mDNS PTR queries and an SSDP
   `M-SEARCH` to read the TV's `<friendlyName>`.
@@ -259,6 +285,7 @@ Lang.SetPreference("pt")                             '"auto" = device language
 | Files: "Permission denied" | Some folders are protected; use `/sdcard/`. |
 | Recording does nothing | Some TVs do not include `screenrecord`. |
 | scrcpy does not open | Choose the scrcpy folder in *Tools*, or add scrcpy to the PATH. |
+| Marquee: "Build the Android project first" (desktop) | Compile `B4A/SmartTVRemote.b4a` once, or choose the APK in the Marquee section. |
 | The Screen section is slow | It uses screenshots; use *Smooth video (scrcpy)* for real-time video. |
 
 **Security**: ADB gives full control of the TV. Only enable network debugging on networks you trust and disable it

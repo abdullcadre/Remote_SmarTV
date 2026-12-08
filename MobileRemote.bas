@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'MobileRemote - phone user interface (B4A only).
 'Tabs: Home (remote), Mouse (touchpad), Keyboard (phone keyboard), Files (TV <-> phone),
-'Mirror (TV screen), About (app and author). Created by B4XMainPage, which forwards the page events.
+'Mirror (TV screen), Marquee (scrolling text on the TV). About opens from the TV picker. Created by B4XMainPage, which forwards the page events.
 '
 'Uses: AdbClient, TvDiscovery, TvStateParser, RemoteButton, TvKeys, Theme, Lang, TvStore,
 'SystemBars. Libraries: Core, B4XPages, JavaObject, Phone (ContentChooser).
@@ -41,13 +41,26 @@ Sub Class_Globals
 	Private Const TAB_KEYBOARD As Int = 2
 	Private Const TAB_FILES As Int = 3
 	Private Const TAB_MIRROR As Int = 4
-	Private Const TAB_ABOUT As Int = 5
-	Private Const TAB_COUNT As Int = 6
+	Private Const TAB_MARQUEE As Int = 5
+	Private Const TAB_ABOUT As Int = 6 'no button in the bar: opened from the TV picker
+	Private Const TAB_COUNT As Int = 7
+	Private Const NAV_COUNT As Int = 6
 	Private currentTab As Int
-	Private pages(6) As B4XView
+	Private pages(7) As B4XView
 	Private navButtons(6) As RemoteButton
 	Private navIcons(6) As B4XView
 	Private navLabels(6) As B4XView
+
+	'Marquee
+	Private marquee As MarqueeSettings
+	Private txtMarquee As B4XView
+	Private sbSpeed, sbSize As SeekBar
+	Private lblSpeed, lblSize, lblMarqueeStatus As B4XView
+	Private fgButtons, bgButtons, fontButtons As List
+	Private btnLeft, btnRight, btnRepeat, btnOnce As RemoteButton
+	Private marqueePlaying As Boolean
+	Private marqueePending As String 'command to resend after installing the app on the TV
+	Private marqueeUpdateId As Int
 
 	'Home (remote)
 	Private chipDot, chipName, lblStatus, lblVolume As B4XView
@@ -67,6 +80,9 @@ Sub Class_Globals
 	'Files
 	Private Const FILES_TAG As String = "files"
 	Private Const FILEOP_TAG As String = "fileop"
+	'Marquee: command resent after installing, and the TV diagnostics (logs)
+	Private Const MQ_RETRY_TAG As String = "marquee_retry"
+	Private Const MQ_DIAG_TAG As String = "marquee_diag"
 	Private filesPath As String = "/sdcard/"
 	Private filesLoaded As Boolean
 	Private lvFiles As ListView
@@ -150,6 +166,7 @@ Private Sub BuildUI
 	BuildKeyboard(pages(TAB_KEYBOARD))
 	BuildFiles(pages(TAB_FILES))
 	BuildMirror(pages(TAB_MIRROR))
+	BuildMarquee(pages(TAB_MARQUEE))
 	BuildAbout(pages(TAB_ABOUT))
 	BuildNavigation
 	BuildPicker
@@ -680,7 +697,9 @@ Private Sub Tv_TransferProgress (Transfer As AdbTransfer)
 		progress = FormatSize(Transfer.Done)
 	End If
 	Dim name As String = TagName(Transfer.Tag)
-	If Transfer.Tag.StartsWith("download:") Then
+	If Transfer.Tag = MarqueeCommand.INSTALL_TAG Then
+		lblMarqueeStatus.Text = Lang.Format("marquee_installing", Array As String(progress))
+	Else If Transfer.Tag.StartsWith("download:") Then
 		lblFilesStatus.Text = Lang.Format("files_downloading", Array As String(name, progress))
 	Else If Transfer.Tag.StartsWith("upload:") Then
 		lblFilesStatus.Text = Lang.Format("files_uploading", Array As String(name, progress))
@@ -689,6 +708,10 @@ End Sub
 
 Private Sub Tv_TransferCompleted (Transfer As AdbTransfer)
 	Dim name As String = TagName(Transfer.Tag)
+	If Transfer.Tag = MarqueeCommand.INSTALL_TAG Then
+		MarqueeInstalled(Transfer)
+		Return
+	End If
 	If Transfer.Success = False Then
 		lblFilesStatus.Text = Lang.Format("files_failed", Array As String(Transfer.Message))
 	Else If Transfer.Tag.StartsWith("download:") Then
@@ -795,6 +818,319 @@ Private Sub MirrorTouch_Touch (Action As Int, X As Float, Y As Float)
 	End If
 End Sub
 
+'================ Marquee (scrolling text on the TV) ================
+
+Private Sub BuildMarquee (Page As B4XView)
+	marquee = MarqueeCommand.LoadSettings
+	Dim sv As ScrollView
+	sv.Initialize(880dip)
+	Page.AddView(sv, 0, 0, Page.Width, Page.Height)
+	Dim p As B4XView = sv.Panel
+	Dim w As Int = Page.Width
+	p.Color = xui.Color_Transparent
+	Dim title As B4XView = NewLabel(Tr("marquee_title"), 22, True, Theme.TEXT)
+	title.SetTextAlignment("CENTER", "LEFT")
+	p.AddView(title, 20dip, 8dip, w - 40dip, 44dip)
+
+	Dim et As EditText
+	et.Initialize("MarqueeText")
+	et.SingleLine = False
+	et.Gravity = Gravity.TOP
+	et.Hint = Tr("marquee_placeholder")
+	et.HintColor = Theme.MUTED
+	et.TextSize = 16
+	txtMarquee = et
+	txtMarquee.TextColor = Theme.TEXT
+	txtMarquee.SetColorAndBorder(Theme.SURFACE, 1dip, Theme.BORDER, 16dip)
+	txtMarquee.Text = marquee.Text
+	p.AddView(txtMarquee, 16dip, 58dip, w - 32dip, 100dip)
+
+	'--- speed and size
+	lblSpeed = SettingLabel(p, 170dip, w)
+	sbSpeed.Initialize("SpeedBar")
+	sbSpeed.Max = MarqueeCommand.MAX_SPEED - MarqueeCommand.MIN_SPEED
+	sbSpeed.Value = marquee.Speed - MarqueeCommand.MIN_SPEED
+	p.AddView(sbSpeed, 8dip, 194dip, w - 16dip, 40dip)
+	lblSize = SettingLabel(p, 240dip, w)
+	sbSize.Initialize("SizeBar")
+	sbSize.Max = MarqueeCommand.MAX_SIZE - MarqueeCommand.MIN_SIZE
+	sbSize.Value = marquee.SizePercent - MarqueeCommand.MIN_SIZE
+	p.AddView(sbSize, 8dip, 264dip, w - 16dip, 40dip)
+
+	'--- colours
+	Dim lblFg As B4XView = SettingLabel(p, 312dip, w)
+	lblFg.Text = Tr("marquee_text_color")
+	Dim textPalette() As Int = MarqueeCommand.TextColors
+	fgButtons = ColorRow(p, 338dip, "fg", textPalette)
+	Dim lblBg As B4XView = SettingLabel(p, 394dip, w)
+	lblBg.Text = Tr("marquee_back_color")
+	Dim backPalette() As Int = MarqueeCommand.BackColors
+	bgButtons = ColorRow(p, 420dip, "bg", backPalette)
+
+	'--- font ("Aa" written in each font)
+	Dim lblFont As B4XView = SettingLabel(p, 482dip, w)
+	lblFont.Text = Tr("marquee_font")
+	fontButtons = FontRow(p, 508dip, w - 32dip, 46dip)
+
+	'--- direction and repeat
+	Dim half As Int = (w - 40dip) / 2
+	btnLeft = NewButton(p, 16dip, 562dip, half, 48dip, "mq:left", False).SetCaption(Tr("marquee_left"), 14, True)
+	btnRight = NewButton(p, 24dip + half, 562dip, half, 48dip, "mq:right", False).SetCaption(Tr("marquee_right"), 14, True)
+	btnRepeat = NewButton(p, 16dip, 618dip, half, 48dip, "mq:repeat", False).SetCaption(Tr("marquee_repeat"), 14, True)
+	btnOnce = NewButton(p, 24dip + half, 618dip, half, 48dip, "mq:once", False).SetCaption(Tr("marquee_once"), 14, True)
+
+	'--- play / pause / stop
+	Dim third As Int = (w - 48dip) / 3
+	Dim play As RemoteButton = NewButton(p, 16dip, 684dip, third, 60dip, "mq:play", False)
+	play.SetBackground(Theme.ACCENT).SetIcon(0xE037, 30).SetTextColor(xui.Color_White)
+	NewButton(p, 24dip + third, 684dip, third, 60dip, "mq:pause", False).SetIcon(0xE034, 30)
+	NewButton(p, 32dip + 2 * third, 684dip, third, 60dip, "mq:stop", False).SetIcon(0xE047, 30)
+	Dim halfRow As Int = (w - 40dip) / 2
+	NewButton(p, 16dip, 756dip, halfRow, 44dip, "mq:close", True).SetCaption(Tr("marquee_close"), 13, True).SetTextColor(Theme.MUTED)
+	NewButton(p, 24dip + halfRow, 756dip, halfRow, 44dip, "mq:install", True).SetCaption(Tr("marquee_reinstall"), 13, True).SetTextColor(Theme.MUTED)
+
+	lblMarqueeStatus = NewLabel(Tr("marquee_hint"), 12, False, Theme.MUTED)
+	p.AddView(lblMarqueeStatus, 16dip, 806dip, w - 32dip, 56dip)
+	UpdateMarqueeUI
+End Sub
+
+Private Sub FontRow (Parent As B4XView, Top As Int, Width As Int, Height As Int) As List
+	Dim result As List
+	result.Initialize
+	Dim files() As String = MarqueeCommand.FontFiles
+	Dim gap As Int = 8dip
+	Dim bw As Int = (Width - gap * (files.Length - 1)) / files.Length
+	For i = 0 To files.Length - 1
+		Dim b As RemoteButton = NewButton(Parent, 16dip + i * (bw + gap), Top, bw, Height, "mq:font:" & i, False)
+		b.SetCaption("Aa", 18, True)
+		b.Label.Font = MarqueeCommand.LoadFont(i, 20)
+		result.Add(b)
+	Next
+	Return result
+End Sub
+
+Private Sub SettingLabel (Parent As B4XView, Top As Int, Width As Int) As B4XView
+	Dim l As B4XView = NewLabel("", 13, True, Theme.MUTED)
+	l.SetTextAlignment("CENTER", "LEFT")
+	Parent.AddView(l, 20dip, Top, Width - 40dip, 24dip)
+	Return l
+End Sub
+
+'A row of round colour buttons; actions "mq:fg:0", "mq:bg:3"...
+Private Sub ColorRow (Parent As B4XView, Top As Int, Kind As String, Palette() As Int) As List
+	Dim result As List
+	result.Initialize
+	For i = 0 To Palette.Length - 1
+		Dim b As RemoteButton = NewButton(Parent, 16dip + i * 56dip, Top, 46dip, 46dip, "mq:" & Kind & ":" & i, False)
+		b.SetBackground(Palette(i))
+		result.Add(b)
+	Next
+	Return result
+End Sub
+
+'Shows the current choices: values, selected colours, direction and repeat.
+Private Sub UpdateMarqueeUI
+	lblSpeed.Text = Lang.Format("marquee_speed", Array As String(marquee.Speed))
+	lblSize.Text = Lang.Format("marquee_size", Array As String(marquee.SizePercent))
+	Dim textPalette() As Int = MarqueeCommand.TextColors
+	Dim backPalette() As Int = MarqueeCommand.BackColors
+	MarkColors(fgButtons, textPalette, marquee.TextColor)
+	MarkColors(bgButtons, backPalette, marquee.BackColor)
+	SetChoice(btnLeft, marquee.RightToLeft)
+	SetChoice(btnRight, Not(marquee.RightToLeft))
+	SetChoice(btnRepeat, marquee.Repeat)
+	SetChoice(btnOnce, Not(marquee.Repeat))
+	For i = 0 To fontButtons.Size - 1
+		Dim fontButton As RemoteButton = fontButtons.Get(i)
+		SetChoice(fontButton, i = marquee.FontIndex)
+	Next
+End Sub
+
+Private Sub MarkColors (Buttons As List, Palette() As Int, SelectedColor As Int)
+	For i = 0 To Buttons.Size - 1
+		Dim b As RemoteButton = Buttons.Get(i)
+		If Palette(i) = SelectedColor Then
+			'check mark in a colour that contrasts with the swatch
+			Dim mark As Int = xui.Color_White
+			If Palette(i) = 0xFFFFFFFF Or Palette(i) = 0xFFFFD60A Or Palette(i) = 0xFF64D2FF Or Palette(i) = 0xFF30D158 Then mark = xui.Color_Black
+			b.SetIcon(0xE5CA, 24).SetTextColor(mark)
+		Else
+			b.SetCaption("", 12, False)
+		End If
+	Next
+End Sub
+
+Private Sub SetChoice (Choice As RemoteButton, IsSelected As Boolean)
+	If IsSelected Then
+		Choice.SetBackground(Theme.BORDER).SetTextColor(Theme.ACCENT)
+	Else
+		Choice.SetBackground(Theme.SURFACE).SetTextColor(Theme.TEXT)
+	End If
+End Sub
+
+Private Sub HandleMarqueeAction (Command As String)
+	Dim parts() As String = Regex.Split(":", Command)
+	Select parts(0)
+		Case "play"
+			marquee.Text = txtMarquee.Text.Trim
+			If marquee.Text = "" Then
+				lblMarqueeStatus.Text = Tr("marquee_empty")
+				Return
+			End If
+			marqueePlaying = True
+			SendMarquee("play")
+		Case "pause"
+			marqueePlaying = False
+			SendMarquee("pause")
+		Case "stop"
+			marqueePlaying = False
+			SendMarquee("stop")
+		Case "close"
+			marqueePlaying = False
+			SendMarquee("close")
+		Case "install"
+			MqLog("manual install requested")
+			If EnsureConnected = False Then Return
+			marqueePending = ""
+			InstallMarquee
+		Case "left", "right"
+			marquee.RightToLeft = (parts(0) = "left")
+			SettingsChanged
+		Case "repeat", "once"
+			marquee.Repeat = (parts(0) = "repeat")
+			SettingsChanged
+		Case "fg"
+			Dim textColors() As Int = MarqueeCommand.TextColors
+			marquee.TextColor = textColors(parts(1))
+			SettingsChanged
+		Case "bg"
+			Dim backColors() As Int = MarqueeCommand.BackColors
+			marquee.BackColor = backColors(parts(1))
+			SettingsChanged
+		Case "font"
+			marquee.FontIndex = MarqueeCommand.CheckFont(parts(1))
+			SettingsChanged
+	End Select
+End Sub
+
+Private Sub SpeedBar_ValueChanged (Value As Int, UserChanged As Boolean)
+	If UserChanged = False Then Return
+	marquee.Speed = Value + MarqueeCommand.MIN_SPEED
+	SettingsChanged
+End Sub
+
+Private Sub SizeBar_ValueChanged (Value As Int, UserChanged As Boolean)
+	If UserChanged = False Then Return
+	marquee.SizePercent = Value + MarqueeCommand.MIN_SIZE
+	SettingsChanged
+End Sub
+
+'Saves the choices and, while the text is playing, updates the TV after a short pause
+'(so moving a slider does not send dozens of commands).
+Private Sub SettingsChanged
+	UpdateMarqueeUI
+	MarqueeCommand.SaveSettings(marquee)
+	If marqueePlaying = False Then Return
+	marqueeUpdateId = marqueeUpdateId + 1
+	Dim myId As Int = marqueeUpdateId
+	Sleep(350)
+	If myId <> marqueeUpdateId Then Return
+	marquee.Text = txtMarquee.Text.Trim
+	If marquee.Text <> "" Then SendMarquee("update")
+End Sub
+
+Private Sub SendMarquee (Command As String)
+	If EnsureConnected = False Then
+		MqLog("not connected, command '" & Command & "' ignored")
+		Return
+	End If
+	MarqueeCommand.SaveSettings(marquee)
+	marqueePending = Command
+	Dim cmd As String = MarqueeCommand.Build(Command, marquee)
+	MqLog("send '" & Command & "': " & cmd)
+	adb.Query(cmd, MarqueeCommand.COMMAND_TAG)
+End Sub
+
+'Writes a Marquee line to the B4A Logs (tag [Marquee]).
+Private Sub MqLog (Message As String)
+	Log("[Marquee] " & Message)
+End Sub
+
+'Output of "am start": if the Marquee is not on the TV, install this app there and retry.
+'IsRetry = the command was resent after installing (no second install, to avoid a loop).
+Private Sub MarqueeResult (Output As String, IsRetry As Boolean)
+	MqLog("am start output (retry=" & IsRetry & "):" & CRLF & Output.Trim)
+	If MarqueeCommand.NeedsInstall(Output) Then
+		If IsRetry Then
+			MqLog("the activity is still missing after installing")
+			lblMarqueeStatus.Text = Lang.Format("marquee_install_failed", Array As String(Output.Trim))
+		Else
+			MqLog("Marquee not found on the TV -> installing")
+			InstallMarquee
+		End If
+	Else
+		lblMarqueeStatus.Text = Tr("marquee_sent")
+	End If
+	RunMarqueeDiagnostics
+End Sub
+
+'Asks the TV whether the Marquee really opened: package, process, activity and the
+'last log lines of the app (including its crashes). The result goes to the B4A Logs.
+Private Sub RunMarqueeDiagnostics
+	Dim pkg As String = MarqueeCommand.PACKAGE_NAME
+	Dim sb As StringBuilder
+	sb.Initialize
+	sb.Append("sleep 2; echo '--- package'; pm path ").Append(pkg)
+	sb.Append("; echo '--- process'; ps -A 2>/dev/null | grep ").Append(pkg).Append(" || ps | grep ").Append(pkg)
+	sb.Append("; echo '--- activity'; dumpsys activity activities | grep -i marquee | head -n 5")
+	sb.Append("; echo '--- logcat'; logcat -d -t 600 | grep -i -E 'marquee|smarttvremote|AndroidRuntime|FATAL|B4A' | tail -n 40")
+	adb.Query(sb.ToString, MQ_DIAG_TAG)
+End Sub
+
+'Installs this same APK on the TV (it contains the Marquee screen).
+Private Sub InstallMarquee
+	#If DEBUG
+	'A Debug build needs the IDE to run, so on the TV the Marquee would not open.
+	MqLog("WARNING: this is a Debug build; compile in Release before installing on the TV")
+	lblMarqueeStatus.Text = Tr("marquee_debug_apk")
+	#End If
+	Try
+		Dim ctxt As JavaObject
+		ctxt.InitializeContext
+		Dim apk As String = native.RunMethod("ownApkPath", Array(ctxt))
+		'B4A has no File.GetFileParent / GetName: split the path by hand
+		Dim slash As Int = apk.LastIndexOf("/")
+		Dim apkDir As String = apk.SubString2(0, slash)
+		Dim apkName As String = apk.SubString(slash + 1)
+		Dim size As Long = File.Size(apkDir, apkName)
+		MqLog("installing " & apk & " (" & size & " bytes)")
+		Dim stream As InputStream = File.OpenInput(apkDir, apkName)
+		#If RELEASE
+		lblMarqueeStatus.Text = Lang.Format("marquee_installing", Array As String("0%"))
+		#End If
+		adb.InstallApk(stream, size, MarqueeCommand.INSTALL_TAG)
+	Catch
+		MqLog("install error: " & LastException.Message)
+		lblMarqueeStatus.Text = Lang.Format("marquee_install_failed", Array As String(LastException.Message))
+	End Try
+End Sub
+
+Private Sub MarqueeInstalled (Transfer As AdbTransfer)
+	Dim output As String = ""
+	If Transfer.Message <> Null Then output = Transfer.Message
+	MqLog("install finished, success=" & Transfer.Success & ", output:" & CRLF & output)
+	If Transfer.Success = False Or output.ToLowerCase.Contains("failure") Then
+		lblMarqueeStatus.Text = Lang.Format("marquee_install_failed", Array As String(output))
+		Return
+	End If
+	lblMarqueeStatus.Text = Tr("marquee_installed")
+	If marqueePending <> "" Then
+		Dim cmd As String = MarqueeCommand.Build(marqueePending, marquee)
+		MqLog("resend '" & marqueePending & "': " & cmd)
+		adb.Query(cmd, MQ_RETRY_TAG)
+	End If
+End Sub
+
 '================ About ================
 
 Private Sub BuildAbout (Page As B4XView)
@@ -858,10 +1194,10 @@ End Sub
 
 Private Sub BuildNavigation
 	Dim nav As B4XView = AddSurface(Root, 12dip, insetTop + pageHeight + 6dip, Root.Width - 24dip, navHeight - 14dip)
-	Dim icons() As Int = Array As Int(0xE88A, 0xE323, 0xE312, 0xE2C7, 0xE307, 0xE88E)
-	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_mouse"), Tr("tab_keyboard"), Tr("tab_files"), Tr("tab_mirror"), Tr("tab_about"))
-	Dim tw As Int = nav.Width / TAB_COUNT
-	For i = 0 To TAB_COUNT - 1
+	Dim icons() As Int = Array As Int(0xE88A, 0xE323, 0xE312, 0xE2C7, 0xE307, 0xE048)
+	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_mouse"), Tr("tab_keyboard"), Tr("tab_files"), Tr("tab_mirror"), Tr("tab_marquee"))
+	Dim tw As Int = nav.Width / NAV_COUNT
+	For i = 0 To NAV_COUNT - 1
 		Dim b As RemoteButton = NewButton(nav, i * tw + 3dip, 4dip, tw - 6dip, nav.Height - 8dip, "tab:" & i, True)
 		Dim icon As B4XView = NewIconLabel(icons(i), 22, Theme.TEXT)
 		b.Base.AddView(icon, 0, 4dip, b.Base.Width, b.Base.Height * 0.55)
@@ -878,6 +1214,8 @@ Private Sub SelectTab (Index As Int)
 	currentTab = Index
 	For i = 0 To TAB_COUNT - 1
 		pages(i).Visible = (i = Index)
+	Next
+	For i = 0 To NAV_COUNT - 1
 		If i = Index Then
 			navButtons(i).SetBackground(Theme.BORDER)
 			navIcons(i).TextColor = Theme.ACCENT
@@ -929,9 +1267,10 @@ Private Sub BuildPicker
 	AddKey(card, 244, 552, 100, 52, "picker:manual", False).SetBackground(Theme.ACCENT).SetCaption(Tr("connect"), 14 * scale, True).SetTextColor(xui.Color_White)
 
 	'Language (cycles Automatic -> English -> Portugues) and close
-	Dim langBtn As RemoteButton = AddKey(card, 16, 618, 160, 48, "language", False)
-	langBtn.SetCaption(Chr(0xD83C) & Chr(0xDF10) & " " & Lang.LanguageName(Lang.Preference), 12 * scale, True)
-	AddKey(card, 184, 618, 160, 48, "picker:close", True).SetCaption(Tr("close"), 14 * scale, True)
+	Dim langBtn As RemoteButton = AddKey(card, 16, 618, 132, 48, "language", False)
+	langBtn.SetCaption(Chr(0xD83C) & Chr(0xDF10) & " " & Lang.LanguageName(Lang.Preference), 11 * scale, True)
+	AddKey(card, 156, 618, 92, 48, "about", False).SetCaption(Tr("tab_about"), 13 * scale, True)
+	AddKey(card, 256, 618, 88, 48, "picker:close", True).SetCaption(Tr("close"), 13 * scale, True)
 
 	For i = 0 To devices.Size - 1
 		AddDeviceRow(devices.Get(i), i)
@@ -1068,6 +1407,11 @@ Private Sub Key_Click (Button As RemoteButton)
 			SelectDevice(devices.Get(arg))
 		Case "picker"
 			HandlePickerAction(arg)
+		Case "about"
+			picker.Visible = False
+			SelectTab(TAB_ABOUT)
+		Case "mq"
+			HandleMarqueeAction(arg)
 		Case "url"
 			OpenUrl(arg)
 		Case "language"
@@ -1149,6 +1493,14 @@ Private Sub StateTimer_Tick
 End Sub
 
 Private Sub Tv_QueryResult (Tag As String, Output As String)
+	If Tag = MarqueeCommand.COMMAND_TAG Or Tag = MQ_RETRY_TAG Then
+		MarqueeResult(Output, Tag = MQ_RETRY_TAG)
+		Return
+	End If
+	If Tag = MQ_DIAG_TAG Then
+		MqLog("TV diagnostics:" & CRLF & Output.Trim)
+		Return
+	End If
 	If Tag = FILEOP_TAG Then
 		If Output.Contains(adb.OK_MARK) Then
 			lblFilesStatus.Text = Tr("files_done")
@@ -1326,6 +1678,11 @@ public static Object[] queryNameSize(Context ctx, String uriString) {
 		}
 	} catch (Exception e) { }
 	return new Object[] { name, size };
+}
+
+// Path of this app's own APK (installed on the TV to show the Marquee).
+public static String ownApkPath(Context ctx) {
+	return ctx.getPackageCodePath();
 }
 
 // Lets the app receive multicast (mDNS) packets while scanning.
