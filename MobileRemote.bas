@@ -1053,7 +1053,15 @@ End Sub
 
 'Writes a Marquee line to the B4A Logs (tag [Marquee]).
 Private Sub MqLog (Message As String)
-	Log("[Marquee] " & Message)
+	'Log cuts lines longer than 4000 characters, so long outputs go in pieces
+	Dim text As String = "[Marquee] " & Message
+	Do While text.Length > 3000
+		Dim cut As Int = text.LastIndexOf2(CRLF, 3000)
+		If cut <= 0 Then cut = 3000
+		Log(text.SubString2(0, cut))
+		text = text.SubString(cut).Trim
+	Loop
+	Log(text)
 End Sub
 
 'Output of "am start": if the Marquee is not on the TV, install this app there and retry.
@@ -1083,7 +1091,10 @@ Private Sub RunMarqueeDiagnostics
 	sb.Append("sleep 2; echo '--- package'; pm path ").Append(pkg)
 	sb.Append("; echo '--- process'; ps -A 2>/dev/null | grep ").Append(pkg).Append(" || ps | grep ").Append(pkg)
 	sb.Append("; echo '--- activity'; dumpsys activity activities | grep -i marquee | head -n 5")
-	sb.Append("; echo '--- logcat'; logcat -d -t 600 | grep -i -E 'marquee|smarttvremote|AndroidRuntime|FATAL|B4A' | tail -n 40")
+	sb.Append("; echo '--- animator scale'; settings get global animator_duration_scale")
+	sb.Append("; echo '--- on screen'; dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -n 3")
+	'only the app's own log (tag B4A), crashes and activity starts
+	sb.Append("; echo '--- logcat'; logcat -d -t 1500 -v time B4A:V AndroidRuntime:E ActivityTaskManager:I ActivityManager:W *:S | grep -v -E 'Background execution|installPackageLI' | tail -n 40")
 	adb.Query(sb.ToString, MQ_DIAG_TAG)
 End Sub
 
