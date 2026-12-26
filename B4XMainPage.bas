@@ -49,6 +49,12 @@ Private Sub B4XPage_CloseRequest As ResumableSub
 	Return True
 End Sub
 #Else
+'Back key of the phone: closes what is open, then goes to the remote, then leaves the app.
+Private Sub B4XPage_CloseRequest As ResumableSub
+	Dim handled As Boolean = app.HandleBack
+	Return Not(handled)
+End Sub
+
 Private Sub B4XPage_Background
 	app.Background
 End Sub

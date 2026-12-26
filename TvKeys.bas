@@ -25,6 +25,8 @@ Sub Process_Globals
 	Public Const DEL As Int = 67
 	Public Const MENU As Int = 82
 	Public Const MEDIA_PLAY_PAUSE As Int = 85
+	Public Const MEDIA_REWIND As Int = 89
+	Public Const MEDIA_FAST_FORWARD As Int = 90
 	Public Const ESCAPE As Int = 111
 	Public Const VOLUME_MUTE As Int = 164
 	Public Const CHANNEL_UP As Int = 166

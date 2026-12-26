@@ -39,16 +39,18 @@ It is written in [B4X](https://www.b4x.com) and talks to the TV with ADB over th
 
 ### Phone app (B4A)
 
-| Tab | What it does |
-|---|---|
-| **Home** | Remote: power, mute, D-pad + OK, numeric keypad, volume, channels, home, back, play/pause, SETUP / SOURCE / EXIT / CH-LIST, YouTube / Netflix / Prime Video. Mute, play/pause, volume and power icons follow the **real TV state**. |
-| **Mouse** | Touchpad: swipe to move, tap = OK, long press = Back. |
-| **Keyboard** | Type on the TV with the phone keyboard, live (backspace and auto-correct included). |
-| **Files** | Browse the TV storage, create folders, rename and delete (long press), save TV files on the phone (`Download/SmartTVRemote`) and send phone files to the **open TV folder**. |
-| **Mirror** | See the TV screen and tap or swipe on it. |
-| **Marquee** | Type a text and show it **scrolling full screen on the TV**: speed, text size, text and background colours, direction, repeat or once; play / pause / stop. |
+The bar has five pages; **Tools** opens the other four.
 
-**Settings** (language and theme) and **About** (version, author and links) open from the TV picker.
+| Page | What it does |
+|---|---|
+| **Remote** | Power, D-pad + OK in a ring of light, volume and channels in arcs, numeric keypad, back, home, EXIT, source, channel list, SETUP, rewind, play/pause, fast forward, YouTube / Netflix / Prime Video. Mute, play/pause, volume and power follow the **real TV state**. |
+| **Touchpad** | Swipe to move, tap = OK, long press = Back. |
+| **Tools > Keyboard** | Type on the TV with the phone keyboard, live (backspace and auto-correct included). |
+| **Tools > Files** | Browse the TV storage, create folders, rename and delete (long press), save TV files on the phone (`Download/SmartTVRemote`) and send phone files to the **open TV folder**. |
+| **Tools > Screen** | See the TV screen and tap or swipe on it. |
+| **Tools > Marquee** | Type a text and show it **scrolling full screen on the TV**: speed, text size, text and background colours, direction, repeat or once; play / pause / stop. |
+| **Settings** | Language, and light or dark theme. |
+| **About** | Version, author and links. |
 
 Automatic connection (finds the TV on the Wi-Fi and reconnects to the last one), ripple and haptic feedback.
 

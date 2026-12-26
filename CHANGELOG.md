@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [1.4.0] - 2026-12-26
 
 ### Added
+- New remote: D-pad in a ring of light, volume and channels in arcs around it, rewind and fast forward.
+- Bar with Remote, Touchpad, Tools, Settings and About. Tools opens the keyboard, files, TV screen and marquee.
+- The back key of the phone goes back inside the app.
 - Light and dark theme, with the palette of LoteDoc. The phone follows the device by default.
 - Settings (language and theme) and About pages, in the same layout as LoteDoc and Quotey. On the desktop both are in About.
 - New launcher icon (adaptive, Android 8+) and picture for the TV launcher.

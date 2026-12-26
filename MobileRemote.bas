@@ -5,8 +5,8 @@ Type=Class
 Version=9.85
 @EndOfDesignText@
 'MobileRemote - phone user interface (B4A only).
-'Tabs: Home (remote), Mouse (touchpad), Keyboard (phone keyboard), Files (TV <-> phone),
-'Mirror (TV screen), Marquee (scrolling text on the TV). Settings and About open from the TV picker. Created by B4XMainPage, which forwards the page events.
+'Bar: Remote, Touchpad, Tools, Settings, About. Tools opens Keyboard (phone keyboard),
+'Files (TV <-> phone), Mirror (TV screen) and Marquee (scrolling text on the TV). Created by B4XMainPage, which forwards the page events.
 '
 'Uses: AdbClient, TvDiscovery, TvStateParser, RemoteButton, TvKeys, Theme, Lang, TvStore,
 'SystemBars. Libraries: Core, B4XPages, JavaObject, Phone (ContentChooser).
@@ -42,17 +42,21 @@ Sub Class_Globals
 	Private Const TAB_FILES As Int = 3
 	Private Const TAB_MIRROR As Int = 4
 	Private Const TAB_MARQUEE As Int = 5
-	Private Const TAB_ABOUT As Int = 6 'no button in the bar: opened from the TV picker
-	Private Const TAB_SETTINGS As Int = 7 'also from the TV picker
-	Private Const TAB_COUNT As Int = 8
+	Private Const TAB_ABOUT As Int = 6
+	Private Const TAB_SETTINGS As Int = 7
+	Private Const TAB_TOOLS As Int = 8 'keyboard, files, mirror and marquee open from here
+	Private Const TAB_COUNT As Int = 9
 	Private ABOUT_ROW As Int = 64dip
 	Private NOTE_HEIGHT As Int = 204dip
-	Private Const NAV_COUNT As Int = 6
+	Private Const NAV_COUNT As Int = 5
+	Private navTabs() As Int 'tab of each button of the bar
+	Private parentTab As Int = 8 'where Back goes from a tool: the tools page or the remote
+	Private isDialogOpen As Boolean
 	Private currentTab As Int
-	Private pages(8) As B4XView
-	Private navButtons(6) As RemoteButton
-	Private navIcons(6) As B4XView
-	Private navLabels(6) As B4XView
+	Private pages(9) As B4XView
+	Private navCircles(5) As B4XView
+	Private navIcons(5) As B4XView
+	Private navLabels(5) As B4XView
 
 	'Marquee
 	Private mqSettings As MarqueeSettings
@@ -68,7 +72,9 @@ Sub Class_Globals
 	'Home (remote)
 	Private chipDot, chipName, lblStatus, lblVolume As B4XView
 	Private dpadPanel, numPadPanel As B4XView
-	Private btnModeDpad, btnModeNum, btnPower, btnMute, btnPlay As RemoteButton
+	Private isNumericMode As Boolean
+	Private ringArt As B4XView
+	Private btnMode, btnPower, btnMute, btnPlay As RemoteButton
 
 	'Mouse (touchpad)
 	Private touchPad, touchDot As B4XView
@@ -178,9 +184,10 @@ Private Sub BuildUI
 	BuildMarquee(pages(TAB_MARQUEE))
 	BuildAbout(pages(TAB_ABOUT))
 	BuildSettings(pages(TAB_SETTINGS))
+	BuildToolsPage(pages(TAB_TOOLS))
 	BuildNavigation
 	BuildPicker
-	SetNumericMode(False)
+	SetNumericMode(isNumericMode)
 	SelectTab(currentTab)
 	UpdateConnectionUI
 	UpdateStateIcons
@@ -240,10 +247,14 @@ Private Sub NewTextField (EventName As String, Hint As String) As B4XView
 	Return x
 End Sub
 
-Private Sub AddTitle (Parent As B4XView, Text As String)
-	Dim t As B4XView = NewLabel(Text, 22, True, Theme.TEXT)
-	t.SetTextAlignment("CENTER", "LEFT")
-	Parent.AddView(t, 20dip, 8dip, Parent.Width - 40dip, 44dip)
+'Title of a page. The tools have a back button; the pages of the bar do not need it.
+Private Sub AddTitle (Parent As B4XView, Width As Int, Text As String, WithBack As Boolean)
+	Dim left As Int = 20dip
+	If WithBack Then
+		NewButton(Parent, 6dip, 6dip, 46dip, 46dip, "goback", True).SetIcon(0xE5C4, 24)
+		left = 60dip
+	End If
+	Parent.AddView(NewLeftLabel(Text, 22, True, Theme.TEXT), left, 6dip, Width - left - 16dip, 46dip)
 End Sub
 
 'Adds a rounded background panel (D-pad ring, VOL / CH rockers...).
@@ -274,40 +285,50 @@ End Sub
 '================ Home (remote) ================
 
 Private Sub BuildRemote (Page As B4XView)
+	'Soft light of the main colour in the top right corner
+	native.RunMethod("cornerGlow", Array(Page, Theme.PRIMARY, Theme.Dark))
 	Dim p As B4XView = xui.CreatePanel("")
 	Page.AddView(p, (Page.Width - S(360)) / 2, (Page.Height - S(700)) / 2, S(360), S(700))
 	Dim icon As Float = 26 * scale
 
-	'--- Top bar: power, connected TV, mute
+	'--- Top bar: power, connected TV, TV screen
 	btnPower = AddKey(p, 16, 16, 56, 56, KeyAction(TvKeys.POWER_BUTTON), False).SetIcon(0xE8AC, icon)
 
 	Dim chip As RemoteButton = AddKey(p, 84, 16, 192, 56, "picker", False)
 	chipDot = xui.CreatePanel("")
 	chip.Base.AddView(chipDot, S(18), (chip.Base.Height - S(10)) / 2, S(10), S(10))
-	chipName = NewLabel("", 14 * scale, True, Theme.TEXT)
-	chipName.SetTextAlignment("CENTER", "LEFT")
-	chip.Base.AddView(chipName, S(36), 0, chip.Base.Width - S(46), chip.Base.Height)
+	chipName = NewLeftLabel("", 14 * scale, True, Theme.TEXT)
+	chip.Base.AddView(chipName, S(36), 0, chip.Base.Width - S(64), chip.Base.Height)
+	chip.Base.AddView(NewIconLabel(0xE5CF, 20 * scale, Theme.MUTED), chip.Base.Width - S(34), 0, S(24), chip.Base.Height)
 
-	btnMute = AddKey(p, 288, 16, 56, 56, KeyAction(TvKeys.VOLUME_MUTE), False).SetIcon(0xE050, icon)
+	AddKey(p, 288, 16, 56, 56, "tab:" & TAB_MIRROR, False).SetIcon(0xE307, icon)
 
-	'--- D-pad area with the corner keys
+	'--- Volume and channels: two arcs around the centre (180, 130 of this 360 x 260 area)
+	Dim area As B4XView = xui.CreatePanel("")
+	p.AddView(area, 0, S(88), S(360), S(260))
+	AddArt(area, False)
+	ringArt = AddArt(area, True)
+	AddKey(area, 26, 38, 44, 44, KeyAction(TvKeys.VOLUME_UP), True).SetIcon(0xE145, 22 * scale)
+	btnMute = AddKey(area, 8, 100, 44, 44, KeyAction(TvKeys.VOLUME_MUTE), True).SetIcon(0xE050, 22 * scale)
+	lblVolume = NewLabel("", 11 * scale, True, Theme.MUTED)
+	area.AddView(lblVolume, S(8), S(140), S(44), S(18))
+	AddKey(area, 26, 178, 44, 44, KeyAction(TvKeys.VOLUME_DOWN), True).SetIcon(0xE15B, 22 * scale)
+	AddKey(area, 290, 38, 44, 44, KeyAction(TvKeys.CHANNEL_UP), True).SetIcon(0xE316, 24 * scale)
+	area.AddView(NewLabel(Tr("ch"), 13 * scale, True, Theme.MUTED), S(308), S(108), S(44), S(44))
+	AddKey(area, 290, 178, 44, 44, KeyAction(TvKeys.CHANNEL_DOWN), True).SetIcon(0xE313, 24 * scale)
+
+	'--- D-pad inside the ring of light
 	dpadPanel = xui.CreatePanel("")
-	p.AddView(dpadPanel, 0, S(90), S(360), S(250))
-	AddCornerKey(dpadPanel, 16, 6, "SETUP", TvKeys.SETTINGS)
-	AddCornerKey(dpadPanel, 284, 6, "SOURCE", TvKeys.TV_INPUT)
-	AddCornerKey(dpadPanel, 16, 184, "EXIT", TvKeys.ESCAPE)
-	AddCornerKey(dpadPanel, 284, 184, "CH-LIST", TvKeys.GUIDE)
+	area.AddView(dpadPanel, S(74), 0, S(212), S(260))
+	AddKey(dpadPanel, 74, 32, 64, 50, KeyAction(TvKeys.DPAD_UP), True).SetIcon(0xE316, 30 * scale)
+	AddKey(dpadPanel, 74, 178, 64, 50, KeyAction(TvKeys.DPAD_DOWN), True).SetIcon(0xE313, 30 * scale)
+	AddKey(dpadPanel, 8, 98, 50, 64, KeyAction(TvKeys.DPAD_LEFT), True).SetIcon(0xE314, 30 * scale)
+	AddKey(dpadPanel, 154, 98, 50, 64, KeyAction(TvKeys.DPAD_RIGHT), True).SetIcon(0xE315, 30 * scale)
+	AddKey(dpadPanel, 66, 90, 80, 80, KeyAction(TvKeys.DPAD_CENTER), True).SetCaption("OK", 22 * scale, True).SetBackground(Theme.PRIMARY).SetTextColor(xui.Color_White)
 
-	Dim ring As B4XView = AddSurface(dpadPanel, S(65), S(5), S(230), S(230))
-	AddKey(ring, 80, 4, 70, 66, KeyAction(TvKeys.DPAD_UP), True).SetIcon(0xE316, icon)
-	AddKey(ring, 80, 160, 70, 66, KeyAction(TvKeys.DPAD_DOWN), True).SetIcon(0xE313, icon)
-	AddKey(ring, 4, 80, 66, 70, KeyAction(TvKeys.DPAD_LEFT), True).SetIcon(0xE314, icon)
-	AddKey(ring, 160, 80, 66, 70, KeyAction(TvKeys.DPAD_RIGHT), True).SetIcon(0xE315, icon)
-	AddKey(ring, 67, 67, 96, 96, KeyAction(TvKeys.DPAD_CENTER), False).SetCaption("OK", 22 * scale, True).SetBackground(Theme.SURFACE_DARK)
-
-	'--- Numeric keypad (alternates with the D-pad)
+	'--- Numeric keypad (takes the place of the D-pad)
 	numPadPanel = xui.CreatePanel("")
-	p.AddView(numPadPanel, 0, S(90), S(360), S(250))
+	area.AddView(numPadPanel, S(80), 0, S(200), S(260))
 	Dim labels() As String = Array As String("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")
 	Dim codes() As Int = Array As Int(TvKeys.Digit(1), TvKeys.Digit(2), TvKeys.Digit(3), _
 		TvKeys.Digit(4), TvKeys.Digit(5), TvKeys.Digit(6), TvKeys.Digit(7), TvKeys.Digit(8), _
@@ -315,60 +336,68 @@ Private Sub BuildRemote (Page As B4XView)
 	For i = 0 To 11
 		Dim col As Int = i Mod 3
 		Dim row As Int = Floor(i / 3)
-		AddKey(numPadPanel, 56 + col * 84, 6 + row * 60, 76, 52, KeyAction(codes(i)), False).SetCaption(labels(i), 18 * scale, True)
+		AddKey(numPadPanel, 4 + col * 66, 12 + row * 61, 60, 53, KeyAction(codes(i)), False).SetCaption(labels(i), 18 * scale, True)
 	Next
 
-	'--- Mode selector: D-pad / 123
-	Dim pill As B4XView = AddSurface(p, S(110), S(350), S(140), S(42))
-	btnModeDpad = AddKey(pill, 4, 4, 64, 34, "mode:dpad", True).SetIcon(0xE30F, icon)
-	btnModeNum = AddKey(pill, 72, 4, 64, 34, "mode:num", True).SetCaption("123", 14 * scale, True)
+	'--- Back, home, exit
+	AddKey(p, 50, 372, 64, 64, KeyAction(TvKeys.BACK), False).SetIcon(0xE166, icon)
+	AddKey(p, 148, 372, 64, 64, KeyAction(TvKeys.HOME), False).SetIcon(0xE88A, icon)
+	AddKey(p, 246, 372, 64, 64, KeyAction(TvKeys.ESCAPE), False).SetCaption("EXIT", 12 * scale, True)
 
-	'--- Volume, home, play/pause, back, channels
-	Dim vol As B4XView = AddSurface(p, S(40), S(410), S(64), S(170))
-	AddKey(vol, 0, 0, 64, 60, KeyAction(TvKeys.VOLUME_UP), True).SetIcon(0xE145, icon)
-	lblVolume = NewLabel(Tr("vol"), 12 * scale, True, Theme.MUTED)
-	vol.AddView(lblVolume, 0, S(60), S(64), S(50))
-	AddKey(vol, 0, 110, 64, 60, KeyAction(TvKeys.VOLUME_DOWN), True).SetIcon(0xE15B, icon)
+	'--- Source, playback, channel list
+	AddKey(p, 16, 454, 56, 56, KeyAction(TvKeys.TV_INPUT), False).SetIcon(0xE890, icon)
+	Dim media As B4XView = AddSurface(p, S(84), S(454), S(192), S(56))
+	AddKey(media, 4, 0, 60, 56, KeyAction(TvKeys.MEDIA_REWIND), True).SetIcon(0xE020, icon)
+	btnPlay = AddKey(media, 66, 0, 60, 56, KeyAction(TvKeys.MEDIA_PLAY_PAUSE), True).SetIcon(0xE037, icon)
+	AddKey(media, 128, 0, 60, 56, KeyAction(TvKeys.MEDIA_FAST_FORWARD), True).SetIcon(0xE01F, icon)
+	AddKey(p, 288, 454, 56, 56, KeyAction(TvKeys.GUIDE), False).SetIcon(0xE896, icon)
 
-	AddKey(p, 118, 410, 56, 56, KeyAction(TvKeys.HOME), False).SetIcon(0xE88A, icon)
-	btnPlay = AddKey(p, 186, 410, 56, 56, KeyAction(TvKeys.MEDIA_PLAY_PAUSE), False).SetIcon(0xE037, icon)
-	AddKey(p, 118, 500, 124, 70, KeyAction(TvKeys.BACK), False).SetIcon(0xE166, icon)
-
-	Dim ch As B4XView = AddSurface(p, S(256), S(410), S(64), S(170))
-	AddKey(ch, 0, 0, 64, 60, KeyAction(TvKeys.CHANNEL_UP), True).SetIcon(0xE316, icon)
-	ch.AddView(NewLabel(Tr("ch"), 12 * scale, True, Theme.MUTED), 0, S(60), S(64), S(50))
-	AddKey(ch, 0, 110, 64, 60, KeyAction(TvKeys.CHANNEL_DOWN), True).SetIcon(0xE313, icon)
+	'--- Numbers, phone keyboard, settings of the TV
+	btnMode = AddKey(p, 16, 528, 104, 48, "mode", False)
+	AddKey(p, 128, 528, 104, 48, "tab:" & TAB_KEYBOARD, False).SetIcon(0xE312, icon)
+	AddKey(p, 240, 528, 104, 48, KeyAction(TvKeys.SETTINGS), False).SetCaption("SETUP", 12 * scale, True)
 
 	'--- App shortcuts
-	AddKey(p, 16, 600, 104, 50, "app:" & PKG_YOUTUBE, False).SetCaption("YouTube", 14 * scale, True).SetTextColor(Theme.YOUTUBE)
-	AddKey(p, 128, 600, 104, 50, "app:" & PKG_NETFLIX, False).SetCaption("NETFLIX", 15 * scale, True).SetTextColor(Theme.NETFLIX)
-	AddKey(p, 240, 600, 104, 50, "app:" & PKG_PRIME, False).SetCaption("prime video", 14 * scale, True).SetTextColor(Theme.PRIME_VIDEO)
+	AddKey(p, 16, 594, 104, 48, "app:" & PKG_YOUTUBE, False).SetCaption("YouTube", 14 * scale, True).SetTextColor(Theme.YOUTUBE)
+	AddKey(p, 128, 594, 104, 48, "app:" & PKG_NETFLIX, False).SetCaption("NETFLIX", 14 * scale, True).SetTextColor(Theme.NETFLIX)
+	AddKey(p, 240, 594, 104, 48, "app:" & PKG_PRIME, False).SetCaption("prime video", 14 * scale, True).SetTextColor(Theme.PRIME_VIDEO)
 
 	'--- Status line
 	lblStatus = NewLabel("", 12 * scale, False, Theme.MUTED)
-	p.AddView(lblStatus, S(16), S(660), S(328), S(30))
+	p.AddView(lblStatus, S(16), S(654), S(328), S(30))
 End Sub
 
-Private Sub AddCornerKey (Parent As B4XView, Left As Int, Top As Int, Text As String, Code As Int)
-	AddKey(Parent, Left, Top, 60, 60, KeyAction(Code), False).SetCaption(Text, 10 * scale, True)
+'Picture drawn in code that fills Parent: the ring of the D-pad, or the arcs of volume and channels.
+Private Sub AddArt (Parent As B4XView, IsRing As Boolean) As B4XView
+	Dim iv As ImageView
+	iv.Initialize("")
+	Dim picture As B4XView = iv
+	Dim w As Int = S(360)
+	Dim h As Int = S(260)
+	Dim unit As Float = 1dip * scale
+	Parent.AddView(picture, 0, 0, w, h)
+	Try
+		Dim art As B4XBitmap = native.RunMethod("remoteArt", Array(w, h, unit, IsRing, Theme.PRIMARY, Theme.SURFACE, Theme.BORDER))
+		picture.SetBitmap(art)
+	Catch
+		Log(LastException) 'the buttons still work without the picture
+	End Try
+	Return picture
 End Sub
 
+'Shows the numbers or the D-pad. The button has the picture of the other one.
 Private Sub SetNumericMode (Numeric As Boolean)
+	isNumericMode = Numeric
 	dpadPanel.Visible = Not(Numeric)
+	ringArt.Visible = Not(Numeric)
 	numPadPanel.Visible = Numeric
-	If Numeric Then
-		btnModeNum.SetBackground(Theme.ACCENT_SOFT)
-		btnModeDpad.SetBackground(xui.Color_Transparent)
-	Else
-		btnModeDpad.SetBackground(Theme.ACCENT_SOFT)
-		btnModeNum.SetBackground(xui.Color_Transparent)
-	End If
+	If Numeric Then btnMode.SetIcon(0xE30F, 24 * scale) Else btnMode.SetCaption("123", 14 * scale, True)
 End Sub
 
 '================ Mouse (touchpad) ================
 
 Private Sub BuildTouchPad (Page As B4XView)
-	AddTitle(Page, Tr("touchpad_title"))
+	AddTitle(Page, Page.Width, Tr("touchpad_title"), False)
 	Dim w As Int = Page.Width
 	Dim h As Int = Page.Height
 
@@ -432,7 +461,7 @@ End Sub
 '================ Keyboard ================
 
 Private Sub BuildKeyboard (Page As B4XView)
-	AddTitle(Page, Tr("keyboard_title"))
+	AddTitle(Page, Page.Width, Tr("keyboard_title"), True)
 	Dim w As Int = Page.Width
 
 	txtKeyboard = NewTextField("KeyboardText", Tr("keyboard_placeholder"))
@@ -518,7 +547,7 @@ End Sub
 '================ Files (TV <-> phone) ================
 
 Private Sub BuildFiles (Page As B4XView)
-	AddTitle(Page, Tr("files_title"))
+	AddTitle(Page, Page.Width, Tr("files_title"), True)
 	Dim w As Int = Page.Width
 	Dim h As Int = Page.Height
 
@@ -639,7 +668,9 @@ Private Sub AskText (Title As String, Value As String) As ResumableSub
 	ok.Initialize(Me, "Dialog")
 	ok.Create(card, cw - 136dip, 128dip, 120dip, 48dip, "ok", False).SetBackground(Theme.PRIMARY).SetCaption(Tr("ok"), 14, True).SetTextColor(xui.Color_White)
 	ShowImeFor(field)
+	isDialogOpen = True
 	Wait For Dialog_Done (Accepted As Boolean)
+	isDialogOpen = False
 	Dim result As String = ""
 	If Accepted Then result = field.Text.Trim
 	HideImeFor(field)
@@ -744,7 +775,7 @@ End Sub
 '================ Mirror ================
 
 Private Sub BuildMirror (Page As B4XView)
-	AddTitle(Page, Tr("mirror_title"))
+	AddTitle(Page, Page.Width, Tr("mirror_title"), True)
 	Dim w As Int = Page.Width
 	Dim h As Int = Page.Height
 
@@ -839,9 +870,7 @@ Private Sub BuildMarquee (Page As B4XView)
 	Dim p As B4XView = sv.Panel
 	Dim w As Int = Page.Width
 	p.Color = xui.Color_Transparent
-	Dim title As B4XView = NewLabel(Tr("marquee_title"), 22, True, Theme.TEXT)
-	title.SetTextAlignment("CENTER", "LEFT")
-	p.AddView(title, 20dip, 8dip, w - 40dip, 44dip)
+	AddTitle(p, w, Tr("marquee_title"), True)
 
 	Dim et As EditText
 	et.Initialize("MarqueeText")
@@ -1151,6 +1180,32 @@ End Sub
 
 '================ Settings and About ================
 
+Private Sub BuildToolsPage (Page As B4XView)
+	Dim p As B4XView = AddScrollPage(Page, Tr("tab_tools"))
+	Dim w As Int = Min(Page.Width - 32dip, 460dip)
+	Dim left As Int = (Page.Width - w) / 2
+	Dim half As Int = (w - 12dip) / 2
+	AddToolTile(p, left, 12dip, half, 0xE312, Tr("tab_keyboard"), Tr("tool_keyboard"), "tab:" & TAB_KEYBOARD)
+	AddToolTile(p, left + half + 12dip, 12dip, half, 0xE2C7, Tr("tab_files"), Tr("tool_files"), "tab:" & TAB_FILES)
+	AddToolTile(p, left, 176dip, half, 0xE307, Tr("tab_screen"), Tr("tool_mirror"), "tab:" & TAB_MIRROR)
+	AddToolTile(p, left + half + 12dip, 176dip, half, 0xE048, Tr("tab_marquee"), Tr("tool_marquee"), "tab:" & TAB_MARQUEE)
+	AddToolTile(p, left, 340dip, w, 0xE333, Tr("choose_tv"), Tr("tool_tv"), "picker")
+	p.Height = 508dip
+End Sub
+
+Private Sub AddToolTile (Parent As B4XView, Left As Int, Top As Int, Width As Int, Icon As Int, Title As String, Hint As String, Action As String)
+	Dim tile As RemoteButton = NewButton(Parent, Left, Top, Width, 152dip, Action, False)
+	tile.SetRadius(18dip)
+	Dim circle As B4XView = xui.CreatePanel("")
+	tile.Base.AddView(circle, 16dip, 16dip, 48dip, 48dip)
+	circle.SetColorAndBorder(Theme.ACCENT_SOFT, 0, 0, 24dip)
+	circle.AddView(NewIconLabel(Icon, 24, Theme.ACCENT), 0, 0, 48dip, 48dip)
+	tile.Base.AddView(NewLeftLabel(Title, 16, True, Theme.TEXT), 16dip, 74dip, Width - 24dip, 26dip)
+	Dim text As B4XView = NewLabel(Hint, 13, False, Theme.MUTED)
+	text.SetTextAlignment("TOP", "LEFT")
+	tile.Base.AddView(text, 16dip, 100dip, Width - 24dip, 44dip)
+End Sub
+
 Private Sub BuildSettings (Page As B4XView)
 	Dim p As B4XView = AddScrollPage(Page, Tr("tab_settings"))
 	Dim w As Int = Min(Page.Width - 32dip, 460dip)
@@ -1167,10 +1222,9 @@ Private Sub BuildAbout (Page As B4XView)
 	p.Height = bottom + 16dip
 End Sub
 
-'Title with a back button, and below it an area that scrolls. Returns the panel for the content.
+'Title, and below it an area that scrolls. Returns the panel for the content.
 Private Sub AddScrollPage (Page As B4XView, Title As String) As B4XView
-	NewButton(Page, 4dip, 4dip, 48dip, 48dip, "tab:" & TAB_HOME, True).SetIcon(0xE5C4, 24)
-	Page.AddView(NewLeftLabel(Title, 17, True, Theme.TEXT), 60dip, 0, Page.Width - 76dip, 56dip)
+	AddTitle(Page, Page.Width, Title, False)
 	Dim sv As ScrollView
 	sv.Initialize(100dip)
 	Page.AddView(sv, 0, 56dip, Page.Width, Page.Height - 56dip)
@@ -1291,37 +1345,71 @@ End Sub
 '================ Bottom navigation ================
 
 Private Sub BuildNavigation
-	Dim nav As B4XView = AddSurface(Root, 12dip, insetTop + pageHeight + 6dip, Root.Width - 24dip, navHeight - 14dip)
-	Dim icons() As Int = Array As Int(0xE88A, 0xE323, 0xE312, 0xE2C7, 0xE307, 0xE048)
-	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_mouse"), Tr("tab_keyboard"), Tr("tab_files"), Tr("tab_mirror"), Tr("tab_marquee"))
-	Dim tw As Int = nav.Width / NAV_COUNT
+	Dim nav As B4XView = xui.CreatePanel("")
+	'goes behind the bar of the system, so the colour reaches the edge of the screen
+	Root.AddView(nav, 0, insetTop + pageHeight, Root.Width, navHeight + insetBottom)
+	nav.Color = Theme.SURFACE
+	Dim edge As B4XView = xui.CreatePanel("")
+	nav.AddView(edge, 0, 0, Root.Width, 1dip)
+	edge.Color = Theme.BORDER
+	navTabs = Array As Int(TAB_HOME, TAB_MOUSE, TAB_TOOLS, TAB_SETTINGS, TAB_ABOUT)
+	Dim icons() As Int = Array As Int(0xE8C7, 0xE913, 0xE5C3, 0xE8B8, 0xE88E)
+	Dim names() As String = Array As String(Tr("tab_home"), Tr("tab_mouse"), Tr("tab_tools"), Tr("tab_settings"), Tr("tab_about"))
+	Dim tw As Int = Root.Width / NAV_COUNT
 	For i = 0 To NAV_COUNT - 1
-		Dim b As RemoteButton = NewButton(nav, i * tw + 3dip, 4dip, tw - 6dip, nav.Height - 8dip, "tab:" & i, True)
-		Dim icon As B4XView = NewIconLabel(icons(i), 22, Theme.TEXT)
-		b.Base.AddView(icon, 0, 4dip, b.Base.Width, b.Base.Height * 0.55)
-		Dim caption As B4XView = NewLabel(names(i), 9, True, Theme.TEXT)
-		b.Base.AddView(caption, 0, b.Base.Height * 0.55, b.Base.Width, b.Base.Height * 0.4)
-		navButtons(i) = b
+		Dim b As RemoteButton = NewButton(nav, i * tw, 2dip, tw, navHeight - 4dip, "tab:" & navTabs(i), True)
+		b.SetRadius(16dip)
+		Dim circle As B4XView = xui.CreatePanel("")
+		b.Base.AddView(circle, (tw - 44dip) / 2, 4dip, 44dip, 44dip)
+		Dim icon As B4XView = NewIconLabel(icons(i), 24, Theme.MUTED)
+		b.Base.AddView(icon, (tw - 44dip) / 2, 4dip, 44dip, 44dip)
+		Dim caption As B4XView = NewLabel(names(i), 10, True, Theme.MUTED)
+		b.Base.AddView(caption, 0, 49dip, tw, 18dip)
+		navCircles(i) = circle
 		navIcons(i) = icon
 		navLabels(i) = caption
 	Next
 End Sub
 
+'Pages opened from Tools (or from a button of the remote).
+Private Sub IsTool (Index As Int) As Boolean
+	Return Index = TAB_KEYBOARD Or Index = TAB_FILES Or Index = TAB_MIRROR Or Index = TAB_MARQUEE
+End Sub
+
+'Back key and back button. Returns False when there is nothing to close.
+Public Sub HandleBack As Boolean
+	If chipName.IsInitialized = False Then Return False
+	If isDialogOpen Then
+		CallSubDelayed2(Me, "Dialog_Done", False)
+		Return True
+	End If
+	If picker.Visible Then
+		picker.Visible = False
+		Return True
+	End If
+	If currentTab = TAB_HOME Then Return False
+	If IsTool(currentTab) Then SelectTab(parentTab) Else SelectTab(TAB_HOME)
+	Return True
+End Sub
+
 Private Sub SelectTab (Index As Int)
 	Dim previous As Int = currentTab
 	currentTab = Index
+	If IsTool(Index) And (previous = TAB_HOME Or previous = TAB_TOOLS) Then parentTab = previous
 	For i = 0 To TAB_COUNT - 1
 		pages(i).Visible = (i = Index)
 	Next
+	Dim shown As Int = Index
+	If IsTool(Index) Then shown = parentTab
 	For i = 0 To NAV_COUNT - 1
-		If i = Index Then
-			navButtons(i).SetBackground(Theme.ACCENT_SOFT)
+		If navTabs(i) = shown Then
+			navCircles(i).SetColorAndBorder(Theme.ACCENT_SOFT, 0, 0, 22dip)
 			navIcons(i).TextColor = Theme.ACCENT
 			navLabels(i).TextColor = Theme.ACCENT
 		Else
-			navButtons(i).SetBackground(xui.Color_Transparent)
-			navIcons(i).TextColor = Theme.TEXT
-			navLabels(i).TextColor = Theme.TEXT
+			navCircles(i).SetColorAndBorder(xui.Color_Transparent, 0, 0, 22dip)
+			navIcons(i).TextColor = Theme.MUTED
+			navLabels(i).TextColor = Theme.MUTED
 		End If
 	Next
 	If Index = TAB_KEYBOARD Then
@@ -1364,10 +1452,9 @@ Private Sub BuildPicker
 	card.AddView(txtManualIp, S(16), S(552), S(220), S(52))
 	AddKey(card, 244, 552, 100, 52, "picker:manual", False).SetBackground(Theme.PRIMARY).SetCaption(Tr("connect"), 14 * scale, True).SetTextColor(xui.Color_White)
 
-	'Settings, About and close
-	AddKey(card, 16, 618, 124, 48, "settings", False).SetCaption(Tr("tab_settings"), 13 * scale, True)
-	AddKey(card, 148, 618, 100, 48, "about", False).SetCaption(Tr("tab_about"), 13 * scale, True)
-	AddKey(card, 256, 618, 88, 48, "picker:close", True).SetCaption(Tr("close"), 13 * scale, True)
+	'Settings (language and theme) and close
+	AddKey(card, 16, 618, 220, 48, "settings", False).SetCaption(Tr("tab_settings"), 13 * scale, True)
+	AddKey(card, 244, 618, 100, 48, "picker:close", True).SetCaption(Tr("close"), 13 * scale, True)
 
 	For i = 0 To devices.Size - 1
 		AddDeviceRow(devices.Get(i), i)
@@ -1495,7 +1582,7 @@ Private Sub Key_Click (Button As RemoteButton)
 		Case "tab"
 			SelectTab(arg)
 		Case "mode"
-			SetNumericMode(arg = "num")
+			SetNumericMode(Not(isNumericMode))
 		Case "keyboard"
 			ShowKeyboard
 		Case "files"
@@ -1504,9 +1591,8 @@ Private Sub Key_Click (Button As RemoteButton)
 			SelectDevice(devices.Get(arg))
 		Case "picker"
 			HandlePickerAction(arg)
-		Case "about"
-			picker.Visible = False
-			SelectTab(TAB_ABOUT)
+		Case "goback"
+			HandleBack
 		Case "settings"
 			picker.Visible = False
 			SelectTab(TAB_SETTINGS)
@@ -1622,9 +1708,9 @@ End Sub
 Private Sub UpdateStateIcons
 	If btnMute.IsInitialized = False Then Return
 	If tvState.Muted = 1 Then
-		btnMute.SetIcon(0xE04F, 26 * scale).SetTextColor(Theme.RED) 'volume_off
+		btnMute.SetIcon(0xE04F, 22 * scale).SetTextColor(Theme.RED) 'volume_off
 	Else
-		btnMute.SetIcon(0xE050, 26 * scale).SetTextColor(Theme.TEXT) 'volume_up
+		btnMute.SetIcon(0xE050, 22 * scale).SetTextColor(Theme.TEXT) 'volume_up
 	End If
 
 	If tvState.Playing = 1 Then
@@ -1636,9 +1722,9 @@ Private Sub UpdateStateIcons
 	If tvState.Volume < 0 Then
 		lblVolume.Text = Tr("vol")
 	Else If tvState.Muted = 1 Then
-		lblVolume.Text = Tr("vol") & CRLF & "0"
+		lblVolume.Text = "0"
 	Else
-		lblVolume.Text = Tr("vol") & CRLF & tvState.Volume
+		lblVolume.Text = tvState.Volume
 	End If
 
 	If adb.IsConnected And tvState.Awake <> 0 Then
@@ -1792,6 +1878,61 @@ public static String[] ownApkPaths(Context ctx) {
 	all[0] = info.sourceDir;
 	for (int i = 0; i < count; i++) all[i + 1] = splits[i];
 	return all;
+}
+
+// Light in the top right corner of the remote.
+public static void cornerGlow(android.view.View v, int accent, boolean dark) {
+	int rgb = accent & 0x00FFFFFF;
+	android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+	g.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+	g.setColors(new int[] { rgb | (dark ? 0x4D000000 : 0x26000000), rgb });
+	g.setGradientCenter(1f, 0f);
+	g.setGradientRadius(v.getResources().getDisplayMetrics().widthPixels * 0.75f);
+	v.setBackgroundDrawable(g);
+}
+
+// Draws the ring of the D-pad or the two arcs (volume, channels), in an area of 360 x 260 units.
+public static android.graphics.Bitmap remoteArt(int w, int h, float u, boolean ring, int accent, int surface, int border) {
+	android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+	android.graphics.Canvas c = new android.graphics.Canvas(bmp);
+	android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+	float cx = 180 * u, cy = 130 * u;
+	if (ring) {
+		p.setStyle(android.graphics.Paint.Style.STROKE);
+		p.setStrokeWidth(12 * u);
+		p.setColor((accent & 0x00FFFFFF) | 0xB0000000);
+		p.setMaskFilter(new android.graphics.BlurMaskFilter(11 * u, android.graphics.BlurMaskFilter.Blur.NORMAL));
+		c.drawCircle(cx, cy, 103 * u, p);
+		p.setMaskFilter(null);
+		p.setStyle(android.graphics.Paint.Style.FILL);
+		p.setColor(surface);
+		c.drawCircle(cx, cy, 103 * u, p);
+		p.setStyle(android.graphics.Paint.Style.STROKE);
+		p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+		p.setStrokeWidth(2 * u);
+		p.setColor(border);
+		for (int i = 0; i < 4; i++) {
+			double a = Math.PI / 4 + i * Math.PI / 2;
+			float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
+			c.drawLine(cx + dx * 54 * u, cy + dy * 54 * u, cx + dx * 86 * u, cy + dy * 86 * u, p);
+		}
+		p.setStrokeWidth(6 * u);
+		p.setColor(accent);
+		c.drawCircle(cx, cy, 103 * u, p);
+	} else {
+		android.graphics.RectF oval = new android.graphics.RectF(cx - 150 * u, cy - 150 * u, cx + 150 * u, cy + 150 * u);
+		p.setStyle(android.graphics.Paint.Style.STROKE);
+		p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+		p.setStrokeWidth(46 * u);
+		p.setColor(border);
+		c.drawArc(oval, 150, 60, false, p);
+		c.drawArc(oval, -30, 60, false, p);
+		p.setStrokeWidth(44 * u);
+		p.setColor(surface);
+		c.drawArc(oval, 150, 60, false, p);
+		c.drawArc(oval, -30, 60, false, p);
+	}
+	return bmp;
 }
 
 // Lets the app receive multicast (mDNS) packets while scanning.

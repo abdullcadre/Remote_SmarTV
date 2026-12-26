@@ -38,7 +38,7 @@ Version=14.2
 @EndOfDesignText@
 #Region  Project Attributes 
 	#ApplicationLabel: Smart TV Remote
-	#VersionCode: 2
+	#VersionCode: 3
 	#VersionName: 1.4.0
 	'SupportedOrientations possible values: unspecified, landscape or portrait.
 	#SupportedOrientations: portrait
