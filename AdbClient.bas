@@ -152,6 +152,13 @@ Public Sub InstallApk (Input As Object, Size As Long, Tag As String)
 	If mConnected Then native.RunMethod("adbPush", Array(Input, Size, APK_TEMP, Tag, cmd))
 End Sub
 
+'Installs an app made of several APK files (Google Play delivers apps in parts: the main one
+'and others for the screen and the language). Paths: full paths of files of this device.
+'Raises the same events as InstallApk.
+Public Sub InstallApks (Paths() As String, Tag As String)
+	If mConnected Then native.RunMethod("adbInstallAll", Array(Paths, Tag))
+End Sub
+
 'Creates a folder (and missing parents). Raises QueryResult(Tag, Output);
 'Output contains OK_MARK on success, otherwise the error message.
 Public Sub MakeFolder (Path As String, Tag As String)
@@ -692,6 +699,67 @@ public void adbPush(final Object inObj, final long total, final String remote, f
 			adbCloseStream(st);
 		}
 	}});
+}
+
+// Uploads the APK files one by one and installs them together, in one "pm" session.
+public void adbInstallAll(final String[] paths, final String tag) {
+	adbTransfers.execute(new Runnable() { public void run() {
+		final String temp = "/data/local/tmp/smarttvremote_part";
+		try {
+			long total = 0, done = 0;
+			for (String p : paths) total += new File(p).length();
+			// Without the size and "-" (standard input), some Android versions refuse to read the file
+			StringBuilder cmd = new StringBuilder("S=$(pm install-create -r); S=${S##*\\[}; S=${S%%\\]*}; ");
+			for (int i = 0; i < paths.length; i++) {
+				File f = new File(paths[i]);
+				String remote = temp + i + ".apk";
+				done = adbSendFile(f, remote, tag, done, total);
+				cmd.append("cat ").append(remote).append(" | pm install-write -S ").append(f.length())
+					.append(" $S part").append(i).append(".apk - >/dev/null 2>&1; ");
+			}
+			cmd.append("pm install-commit $S 2>&1; rm -f ").append(temp).append("*.apk");
+			AdbStream sh = adbOpenBlocking("shell:" + cmd);
+			String output = adbStreamReadAll(sh, 180).trim();
+			adbCloseStream(sh);
+			adbEvent("adb_transfer", tag, output.contains("Success"), output);
+		} catch (Exception e) {
+			adbEvent("adb_transfer", tag, false, adbMessage(e));
+		}
+	}});
+}
+
+// Sends one file with the sync protocol. Returns the bytes sent so far, for the progress.
+private long adbSendFile(File file, String remote, String tag, long done, long total) throws Exception {
+	InputStream in = new FileInputStream(file);
+	AdbStream st = null;
+	long lastEvent = 0;
+	try {
+		st = adbOpenBlocking("sync:");
+		syncRequest(st, SYNC_SEND, remote + ",33188"); // 0100644
+		byte[] packet = new byte[8 + SYNC_MAX_DATA];
+		ByteBuffer header = ByteBuffer.wrap(packet).order(ByteOrder.LITTLE_ENDIAN);
+		int n;
+		while ((n = in.read(packet, 8, SYNC_MAX_DATA)) > 0) {
+			header.putInt(0, SYNC_DATA);
+			header.putInt(4, n);
+			adbStreamWrite(st, packet, 0, 8 + n);
+			done += n;
+			long now = System.currentTimeMillis();
+			if (now - lastEvent > 200) { lastEvent = now; adbEvent("adb_progress", tag, done, total); }
+		}
+		ByteBuffer fin = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
+		fin.putInt(SYNC_DONE).putInt((int) (System.currentTimeMillis() / 1000));
+		adbStreamWrite(st, fin.array(), 0, 8);
+		int id = adbStreamReadInt(st);
+		int len = adbStreamReadInt(st);
+		if (id == SYNC_FAIL) throw new IOException(syncReadFail(st, len));
+		if (id != SYNC_OKAY) throw new IOException("unexpected sync response");
+		syncQuit(st);
+		return done;
+	} finally {
+		try { in.close(); } catch (Exception ignore) {}
+		adbCloseStream(st);
+	}
 }
 
 // ---------- protocol ----------

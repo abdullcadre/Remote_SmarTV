@@ -122,22 +122,15 @@ SetApplicationAttribute(android:theme, "@style/RemoteTheme")    'light and dark 
 To change TV: phone — tap the TV name at the top of the remote; desktop — the TV button at the top right.
 
 **Marquee**: the scrolling text is a screen of this same Android app (`Marquee.bas`). The first time you press
-Play, the phone installs its own APK on the TV; the desktop installs the APK built by the B4A project
+Play, the phone installs its own app on the TV (all its parts, when it came from Google Play); the desktop installs the APK built by the B4A project
 (`B4A/Objects/SmartTVRemote.apk`) or one you choose. After that, the commands only start / update the screen.
 Back on the TV remote closes it, and it also appears in the TV launcher as **Letreiro**.
 
 ### Fonts
 
-The Marquee can use the dot-matrix font **Dotline** (Light, Regular, Bold, Heavy) by Honey&Death.
-It is freeware for non-commercial use and its files may not be redistributed, so they are
-**not in this repository**. To use it:
-
-1. Download Dotline from [FontSpace](https://www.fontspace.com/dotline-font-f6023).
-2. Copy the four `.ttf` files to `B4A/Files` **and** `B4J/Files` with these names:
-   `dotline_light.ttf`, `dotline_regular.ttf`, `dotline_bold.ttf`, `dotline_heavy.ttf`.
-
-Without the files the project still builds: the Marquee uses the system bold font.
-Do not sell an APK that contains these fonts (non-commercial licence).
+The Marquee uses the dot-matrix font [Doto](https://github.com/oliverlalan/Doto) (Light, Regular, Bold and Black),
+by Óliver Lalan. Its licence, the SIL Open Font License 1.1, allows it to be included in the app; the text is in
+[`licenses/Doto-OFL.txt`](licenses/Doto-OFL.txt).
 
 **Transfers**: files sent to the TV go to the folder that is open in the TV list. On the desktop,
 downloads go to the folder open in the computer pane; on the phone, to `Download/SmartTVRemote`.
@@ -174,6 +167,7 @@ Remote_SmarTV/
 ├── AppInfo.bas               Version, author and links (About screens)
 ├── TvStore.bas               Last TV and settings
 ├── SystemBars.bas            Colours of the status / navigation bars (Android)
+├── licenses/                 Licence of the Marquee font
 ├── docs/                     Banner, texts and images for Google Play
 └── tools/tv-scrcpy.bat       Connect and mirror the TV from a Windows PC
 ```
@@ -217,6 +211,7 @@ End Sub
 | `Download(RemotePath, OutputStream, Size, Tag)` | TV → stream, with `TransferProgress` / `TransferCompleted`. |
 | `Upload(InputStream, Size, RemotePath, Tag)` | Stream → TV. |
 | `InstallApk(InputStream, Size, Tag)` | Uploads and runs `pm install -r`. |
+| `InstallApks(Paths, Tag)` | Uploads several APK files of one app and installs them together. |
 | `MakeFolder` / `DeletePath` / `RenamePath` | File operations (result in `QueryResult`, contains `OK_MARK` on success). |
 | `JoinPath`, `ParentPath`, `IsValidName`, `QuoteArg`, `QuoteText` | Helpers. |
 

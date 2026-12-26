@@ -1,9 +1,9 @@
 ﻿AppType=JavaFX
 Build1=Default,com.abdullcadre.smarttvremote
-File1=dotline_bold.ttf
-File2=dotline_heavy.ttf
-File3=dotline_light.ttf
-File4=dotline_regular.ttf
+File1=doto_bold.ttf
+File2=doto_heavy.ttf
+File3=doto_light.ttf
+File4=doto_regular.ttf
 File5=smarttvremote.png
 FileGroup1=Default Group
 FileGroup2=Default Group

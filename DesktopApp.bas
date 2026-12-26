@@ -1352,7 +1352,11 @@ Private Sub AddAboutCards (Parent As B4XView, Left As Int, Top As Int, Width As 
 	iv.Initialize("")
 	Dim logo As B4XView = iv
 	c.AddView(logo, 22, 20, 44, 44)
-	logo.SetBitmap(xui.LoadBitmapResize(File.DirAssets, "smarttvremote.png", 44, 44, True))
+	Try
+		logo.SetBitmap(xui.LoadBitmapResize(File.DirAssets, "smarttvremote.png", 44, 44, True))
+	Catch
+		Log(LastException) 'the page opens without the picture
+	End Try
 	c.AddView(NewLeftLabel(Tr("app_title"), 22, False, Theme.TEXT), 82, 0, Width - 100, 84)
 	AddAboutRow(c, 0, Lang.Format("about_version", Array As String(AppInfo.VERSION)), AppInfo.SitePage, 0xE89E)
 	AddAboutRow(c, 1, Tr("about_portfolio"), AppInfo.PORTFOLIO_URL, 0xE89E)

@@ -15,7 +15,7 @@ Version=9.85
 '  fg, bg  colours "#RRGGBB"
 '  dir     rtl (to the left) | ltr (to the right)
 '  repeat  1 | 0
-'  font    0 = system bold, 1..4 = Dotline Light / Regular / Bold / Heavy
+'  font    0 = system bold, 1..4 = Doto Light / Regular / Bold / Heavy
 '  seq     unique id, so a command is applied only once
 
 Sub Process_Globals
@@ -31,7 +31,7 @@ Sub Process_Globals
 	Public Const MAX_SPEED As Int = 10
 	Public Const MIN_SIZE As Int = 10
 	Public Const MAX_SIZE As Int = 60
-	'Dotline Bold. The font files are in B4A/Files and B4J/Files (see README: Fonts).
+	'Doto Bold. The font files are in B4A/Files and B4J/Files (see README: Fonts).
 	Public Const DEFAULT_FONT As Int = 3
 	Private seqCounter As Long
 	Private xui As XUI
@@ -39,7 +39,7 @@ End Sub
 
 'Font files of the Marquee; index 0 = the system bold font.
 Public Sub FontFiles As String()
-	Return Array As String("", "dotline_light.ttf", "dotline_regular.ttf", "dotline_bold.ttf", "dotline_heavy.ttf")
+	Return Array As String("", "doto_light.ttf", "doto_regular.ttf", "doto_bold.ttf", "doto_heavy.ttf")
 End Sub
 
 'Valid font index (unknown values give the default).
@@ -55,7 +55,6 @@ Public Sub LoadFont (Index As Int, Size As Float) As B4XFont
 	Dim fileName As String = files(CheckFont(Index))
 	If fileName = "" Then Return xui.CreateDefaultBoldFont(Size)
 	Try
-		If File.Exists(File.DirAssets, fileName) = False Then Return xui.CreateDefaultBoldFont(Size)
 		#If B4A
 		Return xui.CreateFont(Typeface.LoadFromAssets(fileName), Size)
 		#Else If B4J

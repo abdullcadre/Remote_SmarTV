@@ -12,7 +12,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Links to the page of the app, LinkedIn, privacy policy and problem reports.
 - Privacy policy, and texts and images for Google Play.
 
+### Changed
+- The Marquee uses the font Doto (SIL Open Font License) instead of Dotline, which could not be redistributed.
+- The key that opens the TV no longer goes to the backup of Android.
+
 ### Fixed
+- The Marquee can be installed on the TV when the app comes from Google Play, which delivers it in parts.
+- Sending a file from the phone was lost, because the connection closed while the file was being chosen.
 - The file list stayed empty after changing the language.
 - A button stayed pressed when the page started to scroll.
 

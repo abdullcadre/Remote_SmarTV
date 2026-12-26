@@ -91,6 +91,7 @@ Sub Class_Globals
 	Private lvFiles As ListView
 	Private lblFilesPath, lblFilesStatus As B4XView
 	Private chooser As ContentChooser
+	Private isChoosingFile As Boolean
 	Private savedPaths As Map 'transfer tag -> where the file was saved
 
 	'Mirror
@@ -143,6 +144,7 @@ Public Sub Start (Page As Object, RootView As B4XView)
 End Sub
 
 Public Sub Background
+	If isChoosingFile Then Return 'the file chooser is in front; keep the connection for the upload
 	adb.Close
 	isConnecting = False
 	mirrorBusy = False
@@ -151,6 +153,7 @@ Public Sub Background
 End Sub
 
 Public Sub Foreground
+	isChoosingFile = False
 	If adb.IsConnected = False And isConnecting = False And currentTv.Ip <> "" Then Connect(currentTv)
 End Sub
 
@@ -677,11 +680,12 @@ Private Sub UploadFile
 	If EnsureConnected = False Then Return
 	lblFilesStatus.Text = Lang.Format("files_upload_target", Array As String(filesPath))
 	chooser.Initialize("Chooser")
+	isChoosingFile = True
 	chooser.Show("*/*", Tr("files_upload"))
 End Sub
 
 Private Sub Chooser_Result (Success As Boolean, Dir As String, FileName As String)
-	If Success = False Then Return
+	If Success = False Or EnsureConnected = False Then Return
 	Try
 		Dim ctxt As JavaObject
 		ctxt.InitializeContext
@@ -1086,7 +1090,9 @@ Private Sub MarqueeResult (Output As String, IsRetry As Boolean)
 	Else
 		lblMarqueeStatus.Text = Tr("marquee_sent")
 	End If
-	RunMarqueeDiagnostics
+	#If DEBUG
+	RunMarqueeDiagnostics 'reads the log of the TV; only while developing
+	#End If
 End Sub
 
 'Asks the TV whether the Marquee really opened: package, process, activity and the
@@ -1105,7 +1111,7 @@ Private Sub RunMarqueeDiagnostics
 	adb.Query(sb.ToString, MQ_DIAG_TAG)
 End Sub
 
-'Installs this same APK on the TV (it contains the Marquee screen).
+'Installs this same app on the TV (it contains the Marquee screen).
 Private Sub InstallMarquee
 	#If DEBUG
 	'A Debug build needs the IDE to run, so on the TV the Marquee would not open.
@@ -1115,18 +1121,12 @@ Private Sub InstallMarquee
 	Try
 		Dim ctxt As JavaObject
 		ctxt.InitializeContext
-		Dim apk As String = native.RunMethod("ownApkPath", Array(ctxt))
-		'B4A has no File.GetFileParent / GetName: split the path by hand
-		Dim slash As Int = apk.LastIndexOf("/")
-		Dim apkDir As String = apk.SubString2(0, slash)
-		Dim apkName As String = apk.SubString(slash + 1)
-		Dim size As Long = File.Size(apkDir, apkName)
-		MqLog("installing " & apk & " (" & size & " bytes)")
-		Dim stream As InputStream = File.OpenInput(apkDir, apkName)
+		Dim parts() As String = native.RunMethod("ownApkPaths", Array(ctxt))
+		MqLog("installing " & parts.Length & " file(s), " & parts(0))
 		#If RELEASE
 		lblMarqueeStatus.Text = Lang.Format("marquee_installing", Array As String("0%"))
 		#End If
-		adb.InstallApk(stream, size, MarqueeCommand.INSTALL_TAG)
+		adb.InstallApks(parts, MarqueeCommand.INSTALL_TAG)
 	Catch
 		MqLog("install error: " & LastException.Message)
 		lblMarqueeStatus.Text = Lang.Format("marquee_install_failed", Array As String(LastException.Message))
@@ -1222,7 +1222,11 @@ Private Sub AddAboutCards (Parent As B4XView, Left As Int, Top As Int, Width As 
 	iv.Initialize("")
 	Dim logo As B4XView = iv
 	c.AddView(logo, 22dip, 20dip, 44dip, 44dip)
-	logo.SetBitmap(xui.LoadBitmapResize(File.DirAssets, "smarttvremote.png", 44dip, 44dip, True))
+	Try
+		logo.SetBitmap(xui.LoadBitmapResize(File.DirAssets, "smarttvremote.png", 44dip, 44dip, True))
+	Catch
+		Log(LastException) 'the page opens without the picture
+	End Try
 	c.AddView(NewLeftLabel(Tr("app_title"), 22, False, Theme.TEXT), 82dip, 0, Width - 100dip, 84dip)
 	AddAboutRow(c, 0, Lang.Format("about_version", Array As String(AppInfo.VERSION)), AppInfo.SitePage, 0xE89E)
 	AddAboutRow(c, 1, Tr("about_portfolio"), AppInfo.PORTFOLIO_URL, 0xE89E)
@@ -1778,9 +1782,16 @@ public static Object[] queryNameSize(Context ctx, String uriString) {
 	return new Object[] { name, size };
 }
 
-// Path of this app's own APK (installed on the TV to show the Marquee).
-public static String ownApkPath(Context ctx) {
-	return ctx.getPackageCodePath();
+// Files of this app, to install it on the TV for the Marquee. From Google Play it comes in
+// parts, and the main one alone is refused by the TV (missing split).
+public static String[] ownApkPaths(Context ctx) {
+	android.content.pm.ApplicationInfo info = ctx.getApplicationInfo();
+	String[] splits = info.splitSourceDirs;
+	int count = splits == null ? 0 : splits.length;
+	String[] all = new String[count + 1];
+	all[0] = info.sourceDir;
+	for (int i = 0; i < count; i++) all[i + 1] = splits[i];
+	return all;
 }
 
 // Lets the app receive multicast (mDNS) packets while scanning.
