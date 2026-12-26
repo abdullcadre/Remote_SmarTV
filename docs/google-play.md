@@ -1,13 +1,15 @@
 # Smart TV Remote on Google Play
 
+Published on 26 December 2026: https://play.google.com/store/apps/details?id=com.abdullcadre.smarttvremote
+
 Texts, images and answers for Play Console. Package: `com.abdullcadre.smarttvremote`.
 
 ## Before publishing
 
-- [ ] Delete the old fonts from the computer: `B4A/Files/dotline_*.ttf` and `B4J/Files/dotline_*.ttf`. B4A puts everything in `Files` in the app, even what is not in the project.
+- [x] Delete the old fonts from the computer: `B4A/Files/dotline_*.ttf` and `B4J/Files/dotline_*.ttf`. B4A puts everything in `Files` in the app, even what is not in the project.
 - [ ] Compile in *Release* and test on a phone and on a real TV.
-- [ ] Take the phone screenshots.
-- [ ] In Play Console, turn off *automatic protection* for this app. It stops copies that were not installed by Google Play, and the Marquee on the TV is one of them.
+- [x] Take the phone screenshots, with `B4A/capture-store.ps1`.
+- [x] In Play Console, turn off *automatic protection* for this app. It stops copies that were not installed by Google Play, and the Marquee on the TV is one of them.
 
 ## Images
 
@@ -17,7 +19,7 @@ They are in [`docs/play-store`](play-store).
 |---|---|---|
 | App icon | `icon-512.png` | 512 × 512, PNG |
 | Feature graphic | `feature-graphic-1024x500.png` | 1024 × 500, PNG without transparency |
-| Phone screenshots | to take: at least 2 | 1080 × 1920 |
+| Phone screenshots | `phone-1.png` to `phone-7.png` | 1080 × 1920 |
 
 ### Alt text
 

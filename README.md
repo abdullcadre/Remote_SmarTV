@@ -11,11 +11,13 @@
 
 Smart TV Remote controls Android TVs over Wi-Fi, from the phone (Android) or from the computer (Windows, macOS and Linux). It is a remote, a touchpad, a keyboard, a file manager and a marquee. It works in Portuguese and English, with a light and a dark theme.
 
+**[Get it on Google Play](https://play.google.com/store/apps/details?id=com.abdullcadre.smarttvremote)** (free, Android)
+
 **[See the page of the app and try the remote in the browser](https://abdullcadre.github.io/smarttvremote/en/)**
 
 It is written in [B4X](https://www.b4x.com) and talks to the TV with ADB over the network (port 5555), so it also works with TVs that have no official remote app. The protocol, the authentication, the file transfer and the discovery are small, reusable modules, without external libraries.
 
-> **Project status: version 1.4.0.** There is no APK to download yet; see [Getting started](#getting-started) to build it.
+> **Project status: version 1.4.0.** The Android app is on [Google Play](https://play.google.com/store/apps/details?id=com.abdullcadre.smarttvremote). To build it, or the desktop app, see [Getting started](#getting-started).
 
 ## Contents
 
@@ -312,14 +314,14 @@ when you no longer need it.
 
 ## Google Play
 
-The texts, images and answers for the store are in [`docs/google-play.md`](docs/google-play.md).
+The app is on [Google Play](https://play.google.com/store/apps/details?id=com.abdullcadre.smarttvremote) since 26 December 2026. The texts, images and answers for the store are in [`docs/google-play.md`](docs/google-play.md).
 
 ## Roadmap
 
 - [ ] Pairing for wireless debugging (Android 11+, 6-digit code).
 - [ ] Pairing for the official Android TV Remote protocol (port 6466).
 - [ ] Choose the download folder on the phone.
-- [ ] Google Play release.
+- [x] Google Play release.
 
 See [CHANGELOG.md](CHANGELOG.md) for the version history.
 
