@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Light and dark theme, with the palette of LoteDoc. The phone follows the device by default.
-- Settings page on the phone, with language, theme and About. Language and theme also in About on the desktop.
+- Settings (language and theme) and About pages, in the same layout as LoteDoc and Quotey. On the desktop both are in About.
 - New launcher icon (adaptive, Android 8+) and picture for the TV launcher.
 - Links to the page of the app, LinkedIn, privacy policy and problem reports.
 - Privacy policy, and texts and images for Google Play.

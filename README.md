@@ -48,7 +48,7 @@ It is written in [B4X](https://www.b4x.com) and talks to the TV with ADB over th
 | **Mirror** | See the TV screen and tap or swipe on it. |
 | **Marquee** | Type a text and show it **scrolling full screen on the TV**: speed, text size, text and background colours, direction, repeat or once; play / pause / stop. |
 
-**Settings** (language, theme, version, author and links) opens from the TV picker.
+**Settings** (language and theme) and **About** (version, author and links) open from the TV picker.
 
 Automatic connection (finds the TV on the Wi-Fi and reconnects to the last one), ripple and haptic feedback.
 

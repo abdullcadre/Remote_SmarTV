@@ -14,7 +14,7 @@ Sub Process_Globals
 	Public Const YEAR As String = "2026"
 	Public Const PORTFOLIO_URL As String = "https://abdullcadre.github.io/"
 	Public Const LINKEDIN_URL As String = "https://www.linkedin.com/in/abdullcadre"
-	Public Const REPOSITORY_URL As String = "https://github.com/abdullcadre/Remote_SmarTV"
+	Public Const ICONS_URL As String = "https://fonts.google.com/icons"
 	Private Const SITE_URL As String = "https://abdullcadre.github.io/smarttvremote/"
 End Sub
 

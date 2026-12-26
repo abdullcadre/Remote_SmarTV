@@ -14,6 +14,7 @@ Sub Process_Globals
 	Public BACKGROUND As Int = 0xFF16191D
 	Public SURFACE As Int = 0xFF282D33
 	Public SURFACE_DARK As Int = 0xFF1D2125 'side bar, centre of the D-pad, inner cards
+	Public SURFACE_SOFT As Int = 0xFF333940 'track of the choices in Settings
 	Public BORDER As Int = 0xFF3B4249
 	Public PRESSED As Int = 0xFF3E454D
 	Public TEXT As Int = 0xFFF5F6F7
@@ -64,11 +65,9 @@ Public Sub Preference As String
 	Return saved
 End Sub
 
-'Next choice in the list. The interface must be rebuilt afterwards.
-Public Sub UseNext
-	Dim codes As List = Choices
-	Dim position As Int = codes.IndexOf(Preference)
-	TvStore.SaveSetting(SETTING_KEY, codes.Get((position + 1) Mod codes.Size))
+'Saves the choice of the user. The interface must be rebuilt afterwards.
+Public Sub SetPreference (Code As String)
+	TvStore.SaveSetting(SETTING_KEY, Code)
 	Load
 End Sub
 
@@ -93,6 +92,7 @@ Public Sub Apply (UseDark As Boolean)
 		BACKGROUND = 0xFF16191D
 		SURFACE = 0xFF282D33
 		SURFACE_DARK = 0xFF1D2125
+		SURFACE_SOFT = 0xFF333940
 		BORDER = 0xFF3B4249
 		PRESSED = 0xFF3E454D
 		TEXT = 0xFFF5F6F7
@@ -111,6 +111,7 @@ Public Sub Apply (UseDark As Boolean)
 		BACKGROUND = 0xFFF5F5FA
 		SURFACE = 0xFFFFFFFF
 		SURFACE_DARK = 0xFFF3F3F6
+		SURFACE_SOFT = 0xFFF3F3F6
 		BORDER = 0xFFE3E3EC
 		PRESSED = 0xFFE9E9F1
 		TEXT = 0xFF26262B

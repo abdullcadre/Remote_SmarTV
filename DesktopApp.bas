@@ -73,7 +73,9 @@ Sub Class_Globals
 	Private marqueePending As String
 	Private marqueeUpdateId As Int
 	Private aboutCard As B4XView
-	Private Const ABOUT_HEIGHT As Int = 524
+	Private Const ABOUT_HEIGHT As Int = 608
+	Private Const ABOUT_ROW As Int = 50
+	Private Const NOTE_HEIGHT As Int = 114
 	Private tvChip As RemoteButton
 	Private tvChipDot, tvChipName As B4XView
 	Private sidebarOpen As Boolean = True
@@ -1298,55 +1300,113 @@ End Sub
 
 '================ About ================
 
+'Settings (language and theme) and About.
 Private Sub BuildAbout (Page As B4XView)
-	Dim rowHeight As Int = 46
 	aboutCard = xui.CreatePanel("")
-	Page.AddView(aboutCard, 0, 0, 560, ABOUT_HEIGHT)
-	Dim c As B4XView = aboutCard
-	c.SetColorAndBorder(Theme.SURFACE, 1, Theme.BORDER, 14)
-
-	Dim logo As B4XView = xui.CreatePanel("")
-	c.AddView(logo, 22, 20, 48, 48)
-	logo.SetColorAndBorder(Theme.PRIMARY, 0, 0, 12)
-	logo.AddView(NewIconLabel(0xE8C7, 28, xui.Color_White), 0, 0, 48, 48)
-	c.AddView(NewLabel(Tr("app_title"), 20, True, Theme.TEXT), 86, 18, 440, 28)
-	c.AddView(NewLabel(Lang.Format("about_version", Array As String(AppInfo.VERSION)), 13, False, Theme.MUTED), 86, 46, 440, 22)
-
-	AddAboutRow(c, 88, rowHeight, Tr("language"), Lang.LanguageName(Lang.Preference), "language", 0xE5D5)
-	AddAboutRow(c, 88 + rowHeight, rowHeight, Tr("theme"), Tr("theme_" & Theme.Preference), "theme", 0xE5D5)
-	AddAboutRow(c, 88 + 2 * rowHeight, rowHeight, Tr("about_site"), "", "url:" & AppInfo.SitePage, 0xE89E)
-	AddAboutRow(c, 88 + 3 * rowHeight, rowHeight, Tr("about_portfolio"), "", "url:" & AppInfo.PORTFOLIO_URL, 0xE89E)
-	AddAboutRow(c, 88 + 4 * rowHeight, rowHeight, "LinkedIn", "", "url:" & AppInfo.LINKEDIN_URL, 0xE89E)
-	AddAboutRow(c, 88 + 5 * rowHeight, rowHeight, Tr("about_project"), "", "url:" & AppInfo.REPOSITORY_URL, 0xE89E)
-	AddAboutRow(c, 88 + 6 * rowHeight, rowHeight, Tr("about_privacy"), "", "url:" & AppInfo.PrivacyPage, 0xE89E)
-	AddAboutRow(c, 88 + 7 * rowHeight, rowHeight, Tr("about_report"), "", "url:" & AppInfo.ReportLink, 0xE0BE)
-
-	Dim noteTop As Int = 88 + 8 * rowHeight
-	AddAboutLine(c, noteTop)
-	c.AddView(NewLabel(Lang.Format("about_author", Array As String(AppInfo.AUTHOR, AppInfo.YEAR)), 13, False, Theme.MUTED), 22, noteTop + 10, 516, 20)
-	c.AddView(NewLabel(Tr("about_local"), 13, False, Theme.MUTED), 22, noteTop + 32, 516, 20)
+	Page.AddView(aboutCard, 0, 0, 640, ABOUT_HEIGHT)
+	AddLanguageCard(aboutCard, 0, 0, 312)
+	AddThemeCard(aboutCard, 328, 0, 312)
+	AddAboutCards(aboutCard, 0, 156, 640)
 End Sub
 
-Private Sub AddAboutLine (Card As B4XView, Top As Int)
+'Card with a title, a hint and the choices side by side.
+Private Sub AddChoiceCard (Parent As B4XView, Left As Int, Top As Int, Width As Int, Title As String, Hint As String, Action As String, Codes As List, Names As List, Selected As String)
+	Dim c As B4XView = AddInfoCard(Parent, Left, Top, Width, 140)
+	c.AddView(NewLeftLabel(Title, 16, True, Theme.TEXT), 20, 12, Width - 40, 26)
+	c.AddView(NewLeftLabel(Hint, 13, False, Theme.MUTED), 20, 40, Width - 40, 24)
+	Dim box As B4XView = xui.CreatePanel("")
+	c.AddView(box, 20, 80, Width - 40, 46)
+	box.SetColorAndBorder(Theme.SURFACE_SOFT, 1, Theme.BORDER, 10)
+	Dim itemWidth As Int = (Width - 48) / Codes.Size
+	For i = 0 To Codes.Size - 1
+		Dim code As String = Codes.Get(i)
+		Dim choice As RemoteButton = NewButton(box, 4 + i * itemWidth, 4, itemWidth, 38, Action & ":" & code, True)
+		choice.SetRadius(7).SetCaption(Names.Get(i), 13, True)
+		If code = Selected Then
+			choice.SetBackground(Theme.ACCENT_SOFT).SetTextColor(Theme.ACCENT)
+		Else
+			choice.SetTextColor(Theme.MUTED)
+		End If
+	Next
+End Sub
+
+Private Sub AddLanguageCard (Parent As B4XView, Left As Int, Top As Int, Width As Int)
+	AddChoiceCard(Parent, Left, Top, Width, Tr("language"), Tr("language_hint"), "language", _
+		Array("auto", "pt", "en"), Array(Tr("theme_auto"), "Português", "English"), Lang.Preference)
+End Sub
+
+Private Sub AddThemeCard (Parent As B4XView, Left As Int, Top As Int, Width As Int)
+	Dim codes As List = Theme.Choices
+	Dim names As List
+	names.Initialize
+	For Each code As String In codes
+		names.Add(Tr("theme_" & code))
+	Next
+	AddChoiceCard(Parent, Left, Top, Width, Tr("theme"), Tr("theme_hint"), "theme", codes, names, Theme.Preference)
+End Sub
+
+'The app and its author, in the same layout as LoteDoc and Quotey. Returns where it ends.
+Private Sub AddAboutCards (Parent As B4XView, Left As Int, Top As Int, Width As Int) As Int
+	Dim c As B4XView = AddInfoCard(Parent, Left, Top, Width, 84 + 5 * ABOUT_ROW)
+	Dim iv As ImageView
+	iv.Initialize("")
+	Dim logo As B4XView = iv
+	c.AddView(logo, 22, 20, 44, 44)
+	logo.SetBitmap(xui.LoadBitmapResize(File.DirAssets, "smarttvremote.png", 44, 44, True))
+	c.AddView(NewLeftLabel(Tr("app_title"), 22, False, Theme.TEXT), 82, 0, Width - 100, 84)
+	AddAboutRow(c, 0, Lang.Format("about_version", Array As String(AppInfo.VERSION)), AppInfo.SitePage, 0xE89E)
+	AddAboutRow(c, 1, Tr("about_portfolio"), AppInfo.PORTFOLIO_URL, 0xE89E)
+	AddAboutRow(c, 2, "LinkedIn", AppInfo.LINKEDIN_URL, 0xE89E)
+	AddAboutRow(c, 3, Tr("about_privacy"), AppInfo.PrivacyPage, 0xE89E)
+	AddAboutRow(c, 4, Tr("about_report"), AppInfo.ReportLink, 0xE0BE)
+
+	Dim noteTop As Int = Top + 84 + 5 * ABOUT_ROW + 16
+	Dim n As B4XView = AddInfoCard(Parent, Left, noteTop, Width, NOTE_HEIGHT)
+	n.AddView(NewLeftLabel("Smart TV Remote", 14, False, Theme.TEXT), 22, 10, Width - 44, 22)
+	n.AddView(NewLeftLabel(Lang.Format("about_author", Array As String(AppInfo.AUTHOR, AppInfo.YEAR)) & " " & AppInfo.AUTHOR_EMAIL, 14, False, Theme.MUTED), 22, 32, Width - 44, 22)
+	n.AddView(NewLeftLabel(Tr("about_local"), 13, False, Theme.MUTED), 22, 54, Width - 44, 22)
+	Dim icons As RemoteButton = NewButton(n, 14, 78, 280, 28, "url:" & AppInfo.ICONS_URL, True)
+	icons.SetRadius(6)
+	icons.Base.AddView(NewLeftLabel(Tr("about_icons"), 14, False, Theme.ACCENT), 8, 0, 268, 28)
+	Return noteTop + NOTE_HEIGHT
+End Sub
+
+'One line of the card, which can be tapped. The first one is the version, with its own icon.
+Private Sub AddAboutRow (Card As B4XView, Index As Int, Text As String, Url As String, Icon As Int)
+	Dim w As Int = Card.Width
+	Dim y As Int = 84 + Index * ABOUT_ROW
 	Dim separator As B4XView = xui.CreatePanel("")
-	Card.AddView(separator, 1, Top, 558, 1)
+	Card.AddView(separator, 1, y, w - 2, 1)
 	separator.Color = Theme.BORDER
+	Dim h As Int = ABOUT_ROW - 2
+	Dim row As RemoteButton = NewButton(Card, 1, y + 1, w - 2, h, "url:" & Url, True)
+	Dim textLeft As Int = 21
+	If Index = 0 Then
+		row.Base.AddView(NewIconLabel(0xE86C, 22, Theme.ACCENT), 30, 0, 26, h)
+		textLeft = 81
+	End If
+	'The last line follows the round corners of the card
+	If Index = 4 Then row.SetRadius(13) Else row.SetRadius(0)
+	row.Base.AddView(NewLeftLabel(Text, 14, False, Theme.TEXT), textLeft, 0, w - textLeft - 60, h)
+	row.Base.AddView(NewIconLabel(Icon, 20, Theme.MUTED), w - 50, 0, 32, h)
 End Sub
 
-'One line of the card: text, value on the right and icon. The whole line can be clicked.
-Private Sub AddAboutRow (Card As B4XView, Top As Int, Height As Int, Text As String, Value As String, Action As String, Icon As Int)
-	AddAboutLine(Card, Top)
-	Dim row As RemoteButton = NewButton(Card, 6, Top + 3, 548, Height - 5, Action, True)
-	row.Base.AddView(NewLabel(Text, 14, False, Theme.TEXT), 16, 0, 270, Height - 5)
-	Dim current As B4XView = NewLabel(Value, 13, False, Theme.MUTED)
-	current.SetTextAlignment("CENTER", "RIGHT")
-	row.Base.AddView(current, 290, 0, 206, Height - 5)
-	row.Base.AddView(NewIconLabel(Icon, 18, Theme.MUTED), 504, 0, 32, Height - 5)
+Private Sub AddInfoCard (Parent As B4XView, Left As Int, Top As Int, Width As Int, Height As Int) As B4XView
+	Dim c As B4XView = xui.CreatePanel("")
+	Parent.AddView(c, Left, Top, Width, Height)
+	c.SetColorAndBorder(Theme.SURFACE, 1, Theme.BORDER, 14)
+	Return c
+End Sub
+
+Private Sub NewLeftLabel (Text As String, Size As Float, Bold As Boolean, Color As Int) As B4XView
+	Dim x As B4XView = NewLabel(Text, Size, Bold, Color)
+	x.SetTextAlignment("CENTER", "LEFT")
+	Return x
 End Sub
 
 Private Sub LayoutAbout (Width As Int, Height As Int)
 	Dim s As Float = Min(1, (Height - 16) / ABOUT_HEIGHT)
-	aboutCard.SetLayoutAnimated(0, (Width - 560) / 2, (Height - ABOUT_HEIGHT) / 2, 560, ABOUT_HEIGHT)
+	aboutCard.SetLayoutAnimated(0, (Width - 640) / 2, (Height - ABOUT_HEIGHT) / 2, 640, ABOUT_HEIGHT)
 	SetScale(aboutCard, s)
 End Sub
 
@@ -2053,10 +2113,11 @@ Private Sub Key_Click (Button As RemoteButton)
 		Case "manual"
 			ConnectManual
 		Case "language"
-			Lang.SetPreference(Lang.NextPreference)
+			'With a code: from Settings. Without: the button in the side bar, next language
+			If arg = "" Then Lang.SetPreference(Lang.NextPreference) Else Lang.SetPreference(arg)
 			BuildUI
 		Case "theme"
-			Theme.UseNext
+			Theme.SetPreference(arg)
 			BuildUI
 		Case "pc"
 			Select arg

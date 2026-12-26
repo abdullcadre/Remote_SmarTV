@@ -82,6 +82,13 @@ Public Sub SetBackground (Color As Int) As RemoteButton
 	Return Me
 End Sub
 
+'Corner radius in pixels, for buttons that are not round (rows and choices).
+Public Sub SetRadius (Radius As Int) As RemoteButton
+	mRadius = Radius
+	Paint(False)
+	Return Me
+End Sub
+
 Public Sub getBase As B4XView
 	Return mBase
 End Sub
