@@ -1,5 +1,11 @@
 # ---- B4X build output ----
-B4A/Objects/
+# Only the launcher icon for Android 5 to 7 is kept
+B4A/Objects/*
+!B4A/Objects/res/
+B4A/Objects/res/*
+!B4A/Objects/res/drawable/
+B4A/Objects/res/drawable/*
+!B4A/Objects/res/drawable/icon.jpg
 B4J/Objects/
 B4i/Objects/
 

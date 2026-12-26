@@ -100,7 +100,9 @@ End Sub
 
 Private Sub Paint (Pressed As Boolean)
 	Dim c As Int = mColor
-	If Pressed Then c = Theme.PRESSED
+	If Pressed Then
+		If mColor = Theme.PRIMARY Then c = Theme.PRIMARY_PRESSED Else c = Theme.PRESSED
+	End If
 	If mFlat Then
 		mBase.SetColorAndBorder(c, 0, 0, mRadius)
 	Else
@@ -119,6 +121,9 @@ Private Sub base_Touch (Action As Int, X As Float, Y As Float)
 			Dim subName As String = mEventName & "_Click"
 			If xui.SubExists(mCallBack, subName, 1) Then CallSub2(mCallBack, subName, Me)
 		End If
+	Else If Action = 3 Then
+		'Android cancelled the touch because the page started to scroll
+		Paint(False)
 	End If
 End Sub
 

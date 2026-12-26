@@ -6,7 +6,7 @@ Version=9.85
 @EndOfDesignText@
 'MobileRemote - phone user interface (B4A only).
 'Tabs: Home (remote), Mouse (touchpad), Keyboard (phone keyboard), Files (TV <-> phone),
-'Mirror (TV screen), Marquee (scrolling text on the TV). About opens from the TV picker. Created by B4XMainPage, which forwards the page events.
+'Mirror (TV screen), Marquee (scrolling text on the TV). Settings and About open from the TV picker. Created by B4XMainPage, which forwards the page events.
 '
 'Uses: AdbClient, TvDiscovery, TvStateParser, RemoteButton, TvKeys, Theme, Lang, TvStore,
 'SystemBars. Libraries: Core, B4XPages, JavaObject, Phone (ContentChooser).
@@ -121,8 +121,9 @@ End Sub
 Public Sub Start (Page As Object, RootView As B4XView)
 	mPage = Page
 	Root = RootView
+	Theme.Load
 	Root.Color = Theme.BACKGROUND
-	SystemBars.ApplyDark(Root, Theme.BACKGROUND)
+	SystemBars.SetColors(Root, Theme.BACKGROUND, Theme.Dark)
 	Sleep(100) 'wait until the window knows the size of the system bars
 	Dim insets() As Int = SystemBars.GetInsets(Root)
 	insetTop = insets(0)
@@ -150,9 +151,11 @@ Public Sub Foreground
 	If adb.IsConnected = False And isConnecting = False And currentTv.Ip <> "" Then Connect(currentTv)
 End Sub
 
-'Builds (or rebuilds, e.g. after a language change) the whole interface.
+'Builds (or rebuilds, after a language or theme change) the whole interface.
 Private Sub BuildUI
 	Root.RemoveAllViews
+	Root.Color = Theme.BACKGROUND
+	filesLoaded = False 'the list of files is a new, empty one
 	B4XPages.SetTitle(mPage, Tr("app_title"))
 	navHeight = 76dip
 	pageHeight = Root.Height - insetTop - insetBottom - navHeight
@@ -347,10 +350,10 @@ Private Sub SetNumericMode (Numeric As Boolean)
 	dpadPanel.Visible = Not(Numeric)
 	numPadPanel.Visible = Numeric
 	If Numeric Then
-		btnModeNum.SetBackground(Theme.BORDER)
+		btnModeNum.SetBackground(Theme.ACCENT_SOFT)
 		btnModeDpad.SetBackground(xui.Color_Transparent)
 	Else
-		btnModeDpad.SetBackground(Theme.BORDER)
+		btnModeDpad.SetBackground(Theme.ACCENT_SOFT)
 		btnModeNum.SetBackground(xui.Color_Transparent)
 	End If
 End Sub
@@ -438,7 +441,7 @@ Private Sub BuildKeyboard (Page As B4XView)
 	NewButton(Page, 16dip + 2 * (bw + 12dip), 182dip, bw, 60dip, KeyAction(TvKeys.ENTER), False).SetIcon(0xE31B, 26)
 
 	Dim show As RemoteButton = NewButton(Page, 16dip, 256dip, w - 32dip, 56dip, "keyboard:show", False)
-	show.SetBackground(Theme.ACCENT).SetCaption(Tr("open_keyboard"), 15, True).SetTextColor(xui.Color_White)
+	show.SetBackground(Theme.PRIMARY).SetCaption(Tr("open_keyboard"), 15, True).SetTextColor(xui.Color_White)
 End Sub
 
 Private Sub KeyboardText_TextChanged (Old As String, New As String)
@@ -520,7 +523,7 @@ Private Sub BuildFiles (Page As B4XView)
 	NewButton(Page, 76dip, 82dip, 52dip, 48dip, "files:refresh", False).SetIcon(0xE5D5, 24)
 	NewButton(Page, 136dip, 82dip, 52dip, 48dip, "files:newfolder", False).SetIcon(0xE2CC, 24)
 	Dim upload As RemoteButton = NewButton(Page, 196dip, 82dip, w - 212dip, 48dip, "files:upload", False)
-	upload.SetBackground(Theme.ACCENT).SetCaption(Tr("files_upload"), 15, True).SetTextColor(xui.Color_White)
+	upload.SetBackground(Theme.PRIMARY).SetCaption(Tr("files_upload"), 15, True).SetTextColor(xui.Color_White)
 
 	Dim lv As ListView
 	lv.Initialize("FilesList")
@@ -627,7 +630,7 @@ Private Sub AskText (Title As String, Value As String) As ResumableSub
 	cancel.Create(card, cw - 272dip, 128dip, 120dip, 48dip, "cancel", True).SetCaption(Tr("cancel"), 14, True)
 	Dim ok As RemoteButton
 	ok.Initialize(Me, "Dialog")
-	ok.Create(card, cw - 136dip, 128dip, 120dip, 48dip, "ok", False).SetBackground(Theme.ACCENT).SetCaption(Tr("ok"), 14, True).SetTextColor(xui.Color_White)
+	ok.Create(card, cw - 136dip, 128dip, 120dip, 48dip, "ok", False).SetBackground(Theme.PRIMARY).SetCaption(Tr("ok"), 14, True).SetTextColor(xui.Color_White)
 	ShowImeFor(field)
 	Wait For Dialog_Done (Accepted As Boolean)
 	Dim result As String = ""
@@ -882,7 +885,7 @@ Private Sub BuildMarquee (Page As B4XView)
 	'--- play / pause / stop
 	Dim third As Int = (w - 48dip) / 3
 	Dim play As RemoteButton = NewButton(p, 16dip, 684dip, third, 60dip, "mq:play", False)
-	play.SetBackground(Theme.ACCENT).SetIcon(0xE037, 30).SetTextColor(xui.Color_White)
+	play.SetBackground(Theme.PRIMARY).SetIcon(0xE037, 30).SetTextColor(xui.Color_White)
 	NewButton(p, 24dip + third, 684dip, third, 60dip, "mq:pause", False).SetIcon(0xE034, 30)
 	NewButton(p, 32dip + 2 * third, 684dip, third, 60dip, "mq:stop", False).SetIcon(0xE047, 30)
 	Dim halfRow As Int = (w - 40dip) / 2
@@ -962,7 +965,7 @@ End Sub
 
 Private Sub SetChoice (Choice As RemoteButton, IsSelected As Boolean)
 	If IsSelected Then
-		Choice.SetBackground(Theme.BORDER).SetTextColor(Theme.ACCENT)
+		Choice.SetBackground(Theme.ACCENT_SOFT).SetTextColor(Theme.ACCENT)
 	Else
 		Choice.SetBackground(Theme.SURFACE).SetTextColor(Theme.TEXT)
 	End If
@@ -1142,63 +1145,93 @@ Private Sub MarqueeInstalled (Transfer As AdbTransfer)
 	End If
 End Sub
 
-'================ About ================
+'================ Settings and About ================
 
+'Settings (language and theme) and About, in one page that scrolls on small phones.
 Private Sub BuildAbout (Page As B4XView)
-	Dim w As Int = Page.Width
-	Dim cw As Int = Min(w - 32dip, 420dip)
-	Dim left As Int = (w - cw) / 2
-	Dim y As Int = 24dip
+	Dim rowHeight As Int = 54dip
+	Dim w As Int = Min(Page.Width - 32dip, 460dip)
+	Dim left As Int = (Page.Width - w) / 2
+	Dim sv As ScrollView
+	sv.Initialize(100dip)
+	Page.AddView(sv, 0, 0, Page.Width, Page.Height)
+	Dim p As B4XView = sv.Panel
+	p.Color = xui.Color_Transparent
 
-	'App
+	Dim title As B4XView = NewLabel(Tr("tab_settings"), 22, True, Theme.TEXT)
+	title.SetTextAlignment("CENTER", "LEFT")
+	p.AddView(title, left + 4dip, 8dip, w - 8dip, 44dip)
+
+	'Settings: each tap changes to the next choice
+	Dim card As B4XView = AddCard(p, left, 60dip, w, 2 * rowHeight)
+	AddAboutRow(card, 0, rowHeight, Tr("language"), Lang.LanguageName(Lang.Preference), "language:settings", 0xE5D5)
+	AddAboutRow(card, rowHeight, rowHeight, Tr("theme"), Tr("theme_" & Theme.Preference), "theme", 0xE5D5)
+
+	'The app and its author
+	Dim top As Int = 60dip + 2 * rowHeight + 16dip
+	Dim about As B4XView = AddCard(p, left, top, w, 84dip + 6 * rowHeight)
 	Dim logo As B4XView = xui.CreatePanel("")
-	Page.AddView(logo, (w - 84dip) / 2, y, 84dip, 84dip)
-	logo.SetColorAndBorder(Theme.ACCENT, 0, 0, 42dip)
-	logo.AddView(NewIconLabel(0xE333, 44, xui.Color_White), 0, 0, 84dip, 84dip)
-	y = y + 96dip
-	Page.AddView(NewLabel(Tr("app_title"), 22, True, Theme.TEXT), left, y, cw, 32dip)
-	y = y + 32dip
-	Page.AddView(NewLabel(Lang.Format("about_version", Array As String(AppInfo.VERSION)), 13, False, Theme.MUTED), left, y, cw, 22dip)
-	y = y + 26dip
-	Dim desc As B4XView = NewLabel(Tr("about_description"), 14, False, Theme.TEXT)
-	Page.AddView(desc, left, y, cw, 44dip)
-	y = y + 60dip
-
-	'Author card
-	Dim card As B4XView = xui.CreatePanel("")
-	Page.AddView(card, left, y, cw, 96dip)
-	card.SetColorAndBorder(Theme.SURFACE, 1dip, Theme.BORDER, 20dip)
-	Dim avatar As B4XView = xui.CreatePanel("")
-	card.AddView(avatar, 16dip, 18dip, 60dip, 60dip)
-	avatar.SetColorAndBorder(Theme.BORDER, 0, 0, 30dip)
-	avatar.AddView(NewLabel(AppInfo.AUTHOR_INITIALS, 20, True, Theme.ACCENT), 0, 0, 60dip, 60dip)
-	Dim caption As B4XView = NewLabel(Tr("about_author").ToUpperCase, 11, True, Theme.MUTED)
-	caption.SetTextAlignment("CENTER", "LEFT")
-	card.AddView(caption, 92dip, 16dip, cw - 108dip, 18dip)
-	Dim name As B4XView = NewLabel(AppInfo.AUTHOR, 18, True, Theme.TEXT)
+	about.AddView(logo, 16dip, 18dip, 48dip, 48dip)
+	logo.SetColorAndBorder(Theme.PRIMARY, 0, 0, 12dip)
+	logo.AddView(NewIconLabel(0xE8C7, 28, xui.Color_White), 0, 0, 48dip, 48dip)
+	Dim name As B4XView = NewLabel(Tr("app_title"), 20, True, Theme.TEXT)
 	name.SetTextAlignment("CENTER", "LEFT")
-	card.AddView(name, 92dip, 34dip, cw - 108dip, 28dip)
-	Dim role As B4XView = NewLabel(Tr("about_role"), 13, False, Theme.MUTED)
-	role.SetTextAlignment("CENTER", "LEFT")
-	card.AddView(role, 92dip, 60dip, cw - 108dip, 22dip)
-	y = y + 112dip
+	about.AddView(name, 78dip, 16dip, w - 94dip, 28dip)
+	Dim version As B4XView = NewLabel(Lang.Format("about_version", Array As String(AppInfo.VERSION)), 13, False, Theme.MUTED)
+	version.SetTextAlignment("CENTER", "LEFT")
+	about.AddView(version, 78dip, 44dip, w - 94dip, 22dip)
+	AddAboutRow(about, 84dip, rowHeight, Tr("about_site"), "", "url:" & AppInfo.SitePage, 0xE89E)
+	AddAboutRow(about, 84dip + rowHeight, rowHeight, Tr("about_portfolio"), "", "url:" & AppInfo.PORTFOLIO_URL, 0xE89E)
+	AddAboutRow(about, 84dip + 2 * rowHeight, rowHeight, "LinkedIn", "", "url:" & AppInfo.LINKEDIN_URL, 0xE89E)
+	AddAboutRow(about, 84dip + 3 * rowHeight, rowHeight, Tr("about_project"), "", "url:" & AppInfo.REPOSITORY_URL, 0xE89E)
+	AddAboutRow(about, 84dip + 4 * rowHeight, rowHeight, Tr("about_privacy"), "", "url:" & AppInfo.PrivacyPage, 0xE89E)
+	AddAboutRow(about, 84dip + 5 * rowHeight, rowHeight, Tr("about_report"), "", "url:" & AppInfo.ReportLink, 0xE0BE)
 
-	'Links
-	NewButton(Page, left, y, cw, 48dip, "url:" & AppInfo.GITHUB_URL, False).SetCaption(Tr("about_github"), 14, True)
-	y = y + 56dip
-	NewButton(Page, left, y, cw, 48dip, "url:" & AppInfo.PORTFOLIO_URL, False).SetCaption(Tr("about_portfolio"), 14, True)
-	y = y + 56dip
-	NewButton(Page, left, y, cw, 48dip, "url:" & AppInfo.REPOSITORY_URL, False).SetCaption(Tr("about_project"), 14, True)
-	y = y + 64dip
+	Dim note As B4XView = NewLabel(Lang.Format("about_author", Array As String(AppInfo.AUTHOR, AppInfo.YEAR)) & CRLF & Tr("about_local"), 13, False, Theme.MUTED)
+	note.SetTextAlignment("TOP", "LEFT")
+	Dim noteTop As Int = top + about.Height + 14dip
+	p.AddView(note, left + 4dip, noteTop, w - 8dip, 76dip)
+	p.Height = noteTop + 84dip
+End Sub
 
-	Dim footer As B4XView = NewLabel(Lang.Format("about_footer", Array As String(AppInfo.YEAR, AppInfo.AUTHOR, AppInfo.LICENSE)), 12, False, Theme.MUTED)
-	Page.AddView(footer, left, Min(y, Page.Height - 48dip), cw, 40dip)
+Private Sub AddCard (Parent As B4XView, Left As Int, Top As Int, Width As Int, Height As Int) As B4XView
+	Dim card As B4XView = xui.CreatePanel("")
+	Parent.AddView(card, Left, Top, Width, Height)
+	card.SetColorAndBorder(Theme.SURFACE, 1dip, Theme.BORDER, 14dip)
+	Return card
+End Sub
+
+'One line of a card: text, value on the right and icon. The whole line can be tapped.
+Private Sub AddAboutRow (Card As B4XView, Top As Int, Height As Int, Text As String, Value As String, Action As String, Icon As Int)
+	If Top > 0 Then
+		Dim separator As B4XView = xui.CreatePanel("")
+		Card.AddView(separator, 1dip, Top, Card.Width - 2dip, 1dip)
+		separator.Color = Theme.BORDER
+	End If
+	Dim w As Int = Card.Width - 8dip
+	Dim h As Int = Height - 6dip
+	Dim row As RemoteButton = NewButton(Card, 4dip, Top + 3dip, w, h, Action, True)
+	Dim valueWidth As Int = 0
+	If Value <> "" Then valueWidth = w * 0.5
+	Dim caption As B4XView = NewLabel(Text, 14, False, Theme.TEXT)
+	caption.SetTextAlignment("CENTER", "LEFT")
+	row.Base.AddView(caption, 14dip, 0, w - 60dip - valueWidth, h)
+	If Value <> "" Then
+		Dim current As B4XView = NewLabel(Value, 13, False, Theme.MUTED)
+		current.SetTextAlignment("CENTER", "RIGHT")
+		row.Base.AddView(current, w - 46dip - valueWidth, 0, valueWidth, h)
+	End If
+	row.Base.AddView(NewIconLabel(Icon, 18, Theme.MUTED), w - 40dip, 0, 32dip, h)
 End Sub
 
 Private Sub OpenUrl (Url As String)
-	Dim i As Intent
-	i.Initialize(i.ACTION_VIEW, Url)
-	StartActivity(i)
+	Try
+		Dim i As Intent
+		i.Initialize(i.ACTION_VIEW, Url)
+		StartActivity(i)
+	Catch
+		Log(LastException) 'no browser or email app
+	End Try
 End Sub
 
 '================ Bottom navigation ================
@@ -1228,7 +1261,7 @@ Private Sub SelectTab (Index As Int)
 	Next
 	For i = 0 To NAV_COUNT - 1
 		If i = Index Then
-			navButtons(i).SetBackground(Theme.BORDER)
+			navButtons(i).SetBackground(Theme.ACCENT_SOFT)
 			navIcons(i).TextColor = Theme.ACCENT
 			navLabels(i).TextColor = Theme.ACCENT
 		Else
@@ -1275,12 +1308,12 @@ Private Sub BuildPicker
 
 	txtManualIp = NewTextField("", Tr("manual_ip_hint"))
 	card.AddView(txtManualIp, S(16), S(552), S(220), S(52))
-	AddKey(card, 244, 552, 100, 52, "picker:manual", False).SetBackground(Theme.ACCENT).SetCaption(Tr("connect"), 14 * scale, True).SetTextColor(xui.Color_White)
+	AddKey(card, 244, 552, 100, 52, "picker:manual", False).SetBackground(Theme.PRIMARY).SetCaption(Tr("connect"), 14 * scale, True).SetTextColor(xui.Color_White)
 
 	'Language (cycles Automatic -> English -> Portugues) and close
 	Dim langBtn As RemoteButton = AddKey(card, 16, 618, 132, 48, "language", False)
 	langBtn.SetCaption(Chr(0xD83C) & Chr(0xDF10) & " " & Lang.LanguageName(Lang.Preference), 11 * scale, True)
-	AddKey(card, 156, 618, 92, 48, "about", False).SetCaption(Tr("tab_about"), 13 * scale, True)
+	AddKey(card, 156, 618, 92, 48, "about", False).SetCaption(Tr("tab_settings"), 13 * scale, True)
 	AddKey(card, 256, 618, 88, 48, "picker:close", True).SetCaption(Tr("close"), 13 * scale, True)
 
 	For i = 0 To devices.Size - 1
@@ -1333,7 +1366,7 @@ Private Sub AddDeviceRow (Device As TvDevice, Index As Int)
 	Dim info As B4XView = NewLabel(Device.Name & CRLF & Device.Ip & "  ·  " & ServicesText(Device), 13 * scale, True, iconColor)
 	info.SetTextAlignment("CENTER", "LEFT")
 	row.Base.AddView(info, S(60), 0, row.Base.Width - S(70), row.Base.Height)
-	If Device.Ip = currentTv.Ip Then row.SetBackground(Theme.BORDER)
+	If Device.Ip = currentTv.Ip Then row.SetBackground(Theme.ACCENT_SOFT)
 End Sub
 
 '"ADB · Android TV Remote"
@@ -1428,8 +1461,14 @@ Private Sub Key_Click (Button As RemoteButton)
 		Case "language"
 			Lang.SetPreference(Lang.NextPreference)
 			BuildUI
-			picker.Visible = True
-			picker.BringToFront
+			If arg = "" Then 'from the TV picker; in Settings the page stays open
+				picker.Visible = True
+				picker.BringToFront
+			End If
+		Case "theme"
+			Theme.UseNext
+			SystemBars.SetColors(Root, Theme.BACKGROUND, Theme.Dark)
+			BuildUI
 	End Select
 End Sub
 

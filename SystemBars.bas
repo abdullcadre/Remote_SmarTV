@@ -4,18 +4,18 @@ ModulesStructureVersion=1
 Type=StaticCode
 Version=9.85
 @EndOfDesignText@
-'SystemBars - dark status / navigation bars with light icons, and the size of the
+'SystemBars - colour of the status / navigation bars and of their icons, and the size of the
 'system bars that overlap the page on edge-to-edge screens (Android only).
 
 Sub Process_Globals
 End Sub
 
-'Paints the status and navigation bars with Color and makes their icons light.
-Public Sub ApplyDark (Root As B4XView, Color As Int)
+'Paints the status and navigation bars with Color. Dark = the bars are dark, with light icons.
+Public Sub SetColors (Root As B4XView, Color As Int, Dark As Boolean)
 	#If B4A
 	Dim jo As JavaObject
 	jo.InitializeStatic(Application.PackageName & ".systembars")
-	jo.RunMethod("applyDark", Array(Root, Color))
+	jo.RunMethod("setColors", Array(Root, Color, Dark))
 	#End If
 End Sub
 
@@ -33,7 +33,7 @@ End Sub
 
 #If B4A
 #If JAVA
-public static void applyDark(android.view.View root, int color) {
+public static void setColors(android.view.View root, int color, boolean dark) {
 	android.app.Activity act = (android.app.Activity) root.getContext();
 	android.view.Window w = act.getWindow();
 	int sdk = android.os.Build.VERSION.SDK_INT;
@@ -41,19 +41,21 @@ public static void applyDark(android.view.View root, int color) {
 		w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
 			| android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
 		w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-		w.setStatusBarColor(color);
-		w.setNavigationBarColor(color);
+		// Old versions cannot draw dark icons, so there a light bar becomes black
+		w.setStatusBarColor(dark || sdk >= 23 ? color : 0xFF000000);
+		w.setNavigationBarColor(dark || sdk >= 26 ? color : 0xFF000000);
 	}
 	if (sdk >= 30) {
 		android.view.WindowInsetsController c = w.getInsetsController();
-		if (c != null) c.setSystemBarsAppearance(0,
-			android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-			| android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+		int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+			| android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+		if (c != null) c.setSystemBarsAppearance(dark ? 0 : mask, mask);
 	} else if (sdk >= 23) {
 		android.view.View d = w.getDecorView();
-		int f = d.getSystemUiVisibility() & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-		if (sdk >= 26) f &= ~android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-		d.setSystemUiVisibility(f);
+		int mask = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+		if (sdk >= 26) mask |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+		int f = d.getSystemUiVisibility();
+		d.setSystemUiVisibility(dark ? (f & ~mask) : (f | mask));
 	}
 	w.getDecorView().setBackgroundColor(color);
 }

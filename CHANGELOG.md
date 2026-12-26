@@ -3,6 +3,19 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.0] - 2026-12-26
+
+### Added
+- Light and dark theme, with the palette of LoteDoc. The phone follows the device by default.
+- Settings page on the phone, with language, theme and About. Language and theme also in About on the desktop.
+- New launcher icon (adaptive, Android 8+) and picture for the TV launcher.
+- Links to the page of the app, LinkedIn, privacy policy and problem reports.
+- Privacy policy, and texts and images for Google Play.
+
+### Fixed
+- The file list stayed empty after changing the language.
+- A button stayed pressed when the page started to scroll.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added

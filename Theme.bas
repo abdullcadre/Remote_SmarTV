@@ -4,26 +4,126 @@ ModulesStructureVersion=1
 Type=StaticCode
 Version=9.85
 @EndOfDesignText@
-'Theme - colour palette used across the app (dark remote style).
-'Change the values here to restyle the whole app.
+'Theme - colours of the app, light and dark. The palette is the one of LoteDoc.
+'Call Load before building the interface. Until then the values are the dark ones,
+'so the Marquee screen (which runs alone on the TV) can use them directly.
 
 Sub Process_Globals
-	Public Const BACKGROUND As Int = 0xFF000000
-	Public Const SURFACE As Int = 0xFF1C1C1E
-	Public Const SURFACE_DARK As Int = 0xFF101012
-	Public Const BORDER As Int = 0xFF2C2C2E
-	Public Const PRESSED As Int = 0xFF3A3A3C
-	Public Const TEXT As Int = 0xFFE5E5EA
-	Public Const MUTED As Int = 0xFF8E8E93
-	Public Const RED As Int = 0xFFFF453A
-	Public Const GREEN As Int = 0xFF30D158
-	Public Const YELLOW As Int = 0xFFFFD60A
-	Public Const ACCENT As Int = 0xFF0A84FF
-	Public Const RIPPLE As Int = 0x44FFFFFF
-	Public Const OVERLAY As Int = 0xF5000000
+	'Set by Apply; different in the light and dark themes
+	Public Dark As Boolean = True
+	Public BACKGROUND As Int = 0xFF16191D
+	Public SURFACE As Int = 0xFF282D33
+	Public SURFACE_DARK As Int = 0xFF1D2125 'side bar, centre of the D-pad, inner cards
+	Public BORDER As Int = 0xFF3B4249
+	Public PRESSED As Int = 0xFF3E454D
+	Public TEXT As Int = 0xFFF5F6F7
+	Public MUTED As Int = 0xFFB1B8C0
+	Public ACCENT As Int = 0xFFFF7A45 'text and icons
+	Public ACCENT_SOFT As Int = 0xFF42322C 'background of the selected item
+	Public RED As Int = 0xFFFF6B5E
+	Public GREEN As Int = 0xFF5FD08B
+	Public YELLOW As Int = 0xFFFFC163
+	Public RIPPLE As Int = 0x44FFFFFF
+	Public OVERLAY As Int = 0xF516191D
 
 	'Brand colours for the app shortcuts
-	Public Const YOUTUBE As Int = 0xFFFF3B30
-	Public Const NETFLIX As Int = 0xFFE50914
-	Public Const PRIME_VIDEO As Int = 0xFF00A8E1
+	Public YOUTUBE As Int = 0xFFFF5A50
+	Public NETFLIX As Int = 0xFFFF4D57
+	Public PRIME_VIDEO As Int = 0xFF3DBDEB
+
+	'The same in both themes: background of the main buttons, with white text
+	Public Const PRIMARY As Int = 0xFFDE3A1F
+	Public Const PRIMARY_PRESSED As Int = 0xFFC73119
+
+	Private Const SETTING_KEY As String = "theme"
+End Sub
+
+'Applies the theme chosen by the user.
+Public Sub Load
+	Dim choice As String = Preference
+	If choice = "auto" Then
+		Apply(DeviceIsDark)
+	Else
+		Apply(choice = "dark")
+	End If
+End Sub
+
+'Choices of the user. The computer has no "auto".
+Public Sub Choices As List
+	#If B4A
+	Return Array("auto", "light", "dark")
+	#Else
+	Return Array("dark", "light")
+	#End If
+End Sub
+
+Public Sub Preference As String
+	Dim codes As List = Choices
+	Dim saved As String = TvStore.GetSetting(SETTING_KEY, codes.Get(0))
+	If codes.IndexOf(saved) < 0 Then Return codes.Get(0)
+	Return saved
+End Sub
+
+'Next choice in the list. The interface must be rebuilt afterwards.
+Public Sub UseNext
+	Dim codes As List = Choices
+	Dim position As Int = codes.IndexOf(Preference)
+	TvStore.SaveSetting(SETTING_KEY, codes.Get((position + 1) Mod codes.Size))
+	Load
+End Sub
+
+Private Sub DeviceIsDark As Boolean
+	#If B4A
+	Try
+		Dim jo As JavaObject
+		jo.InitializeStatic("android.content.res.Resources")
+		Dim config As JavaObject = jo.RunMethodJO("getSystem", Null).RunMethodJO("getConfiguration", Null)
+		Dim mode As Int = config.GetField("uiMode")
+		Return Bit.And(mode, 0x30) = 0x20
+	Catch
+		Log(LastException)
+	End Try
+	#End If
+	Return True
+End Sub
+
+Public Sub Apply (UseDark As Boolean)
+	Dark = UseDark
+	If Dark Then
+		BACKGROUND = 0xFF16191D
+		SURFACE = 0xFF282D33
+		SURFACE_DARK = 0xFF1D2125
+		BORDER = 0xFF3B4249
+		PRESSED = 0xFF3E454D
+		TEXT = 0xFFF5F6F7
+		MUTED = 0xFFB1B8C0
+		ACCENT = 0xFFFF7A45
+		ACCENT_SOFT = 0xFF42322C
+		RED = 0xFFFF6B5E
+		GREEN = 0xFF5FD08B
+		YELLOW = 0xFFFFC163
+		RIPPLE = 0x44FFFFFF
+		OVERLAY = 0xF516191D
+		YOUTUBE = 0xFFFF5A50
+		NETFLIX = 0xFFFF4D57
+		PRIME_VIDEO = 0xFF3DBDEB
+	Else
+		BACKGROUND = 0xFFF5F5FA
+		SURFACE = 0xFFFFFFFF
+		SURFACE_DARK = 0xFFF3F3F6
+		BORDER = 0xFFE3E3EC
+		PRESSED = 0xFFE9E9F1
+		TEXT = 0xFF26262B
+		MUTED = 0xFF5F5F6B
+		ACCENT = 0xFFCF3318
+		ACCENT_SOFT = 0xFFFFE9E4
+		RED = 0xFFC62828
+		GREEN = 0xFF13793B
+		YELLOW = 0xFF945200
+		RIPPLE = 0x22000000
+		OVERLAY = 0xF5F5F5FA
+		YOUTUBE = 0xFFD3190F
+		NETFLIX = 0xFFC4070F
+		PRIME_VIDEO = 0xFF00719C
+	End If
 End Sub

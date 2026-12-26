@@ -1,16 +1,21 @@
+<p align="center">
+  <a href="https://abdullcadre.github.io/"><img src="docs/images/banner.png" alt="Smart TV Remote: your phone is the remote of your TV. Android and desktop app made with B4X. By Abdul Cadre." width="100%"></a>
+</p>
+
+<p align="center">
+  Created by <a href="https://abdullcadre.github.io/"><strong>Abdul Cadre</strong></a>, software developer, lecturer and ICT trainer in Mozambique<br>
+  <a href="https://abdullcadre.github.io/">Portfolio</a> &middot; <a href="https://www.linkedin.com/in/abdullcadre">LinkedIn</a> &middot; <a href="mailto:abdullcadre@gmail.com">Email</a>
+</p>
+
 # Smart TV Remote
 
-**Wi-Fi remote control and manager for Android TVs** — a phone app (Android) and a desktop app
-(Windows / macOS / Linux), built with [B4X](https://www.b4x.com) (B4XPages).
+Smart TV Remote controls Android TVs over Wi-Fi, from the phone (Android) or from the computer (Windows, macOS and Linux). It is a remote, a touchpad, a keyboard, a file manager and a marquee. It works in Portuguese and English, with a light and a dark theme.
 
-The app talks to the TV with **ADB over the network** (port 5555), so it works with TVs that have no
-official remote app, such as many HiSilicon-based Android TVs. The ADB protocol, RSA authentication,
-file transfer and network discovery are implemented in small, reusable modules — no external
-libraries.
+**[See the page of the app and try the remote in the browser](https://abdullcadre.github.io/smarttvremote/en/)**
 
-> Author: **Abdull Cadre** · [GitHub](https://github.com/abdullcadre) · [Portfolio](https://abdullcadre.github.io)
+It is written in [B4X](https://www.b4x.com) and talks to the TV with ADB over the network (port 5555), so it also works with TVs that have no official remote app. The protocol, the authentication, the file transfer and the discovery are small, reusable modules, without external libraries.
 
----
+> **Project status: version 1.4.0.** There is no APK to download yet; see [Getting started](#getting-started) to build it.
 
 ## Contents
 
@@ -22,8 +27,11 @@ libraries.
 - [Project structure](#project-structure)
 - [Reusable modules](#reusable-modules)
 - [How it works](#how-it-works)
+- [Colours](#colours)
 - [Troubleshooting](#troubleshooting)
+- [Google Play](#google-play)
 - [Roadmap](#roadmap)
+- [Privacy](#privacy)
 - [Author](#author)
 - [License](#license)
 
@@ -40,10 +48,9 @@ libraries.
 | **Mirror** | See the TV screen and tap or swipe on it. |
 | **Marquee** | Type a text and show it **scrolling full screen on the TV**: speed, text size, text and background colours, direction, repeat or once; play / pause / stop. |
 
-**About** (version, author, links) opens from the TV picker.
+**Settings** (language, theme, version, author and links) opens from the TV picker.
 
-Automatic connection (finds the TV on the Wi-Fi and reconnects to the last one), dark UI with ripple and
-haptic feedback, dark system bars.
+Automatic connection (finds the TV on the Wi-Fi and reconnects to the last one), ripple and haptic feedback.
 
 ### Desktop app (B4J)
 
@@ -55,7 +62,7 @@ haptic feedback, dark system bars.
 | **Files** | Two panes (computer / TV): transfer with buttons, double-click or drag and drop from the file explorer; new folder, rename, delete. |
 | **Apps** | List user or system apps, open, force stop, uninstall, install APKs (button or drag and drop). |
 | **Tools** | Smooth mirroring and control with [scrcpy](https://github.com/Genymobile/scrcpy), screenshots (`Pictures/SmartTVRemote`) and screen recording (`Videos/SmartTVRemote`). |
-| **About** | App version, author and links. |
+| **About** | Language, theme, app version, author and links. |
 
 The sidebar with the TVs hides after connecting; the TV button at the top right shows it again.
 The window fits the screen and the content scales down on small screens.
@@ -63,6 +70,7 @@ The window fits the screen and the content scales down on small screens.
 ### Both
 
 - **Languages**: English and Portuguese (pt-PT). The default is the device language; it can be changed in the app.
+- **Theme**: light or dark. On the phone the default follows the device; on the computer it is dark.
 - **Discovery** of TVs on the Wi-Fi with three methods (port scan, mDNS, SSDP).
 
 ## Requirements
@@ -101,7 +109,7 @@ The Android manifest already contains what the app needs:
 AddPermission(android.permission.INTERNET)                      'ADB and discovery
 AddPermission(android.permission.CHANGE_WIFI_MULTICAST_STATE)   'mDNS discovery
 SetApplicationAttribute(android:usesCleartextTraffic, "true")   'TV name over plain HTTP (UPnP)
-CreateResourceFromFile(Macro, Themes.DarkTheme)
+SetApplicationAttribute(android:theme, "@style/RemoteTheme")    'light and dark window, launcher icon
 ```
 
 ## How to use
@@ -161,11 +169,12 @@ Remote_SmarTV/
 ├── TvStateParser.bas         Mute / playback / volume / power from dumpsys
 ├── RemoteButton.bas          Rounded button with ripple and haptic feedback
 ├── TvKeys.bas                Android KeyEvent codes
-├── Theme.bas                 Colour palette
+├── Theme.bas                 Light and dark colours, and the choice of the user
 ├── Lang.bas                  UI texts (en, pt-PT) and language preference
 ├── AppInfo.bas               Version, author and links (About screens)
 ├── TvStore.bas               Last TV and settings
-├── SystemBars.bas            Dark status / navigation bars (Android)
+├── SystemBars.bas            Colours of the status / navigation bars (Android)
+├── docs/                     Banner, texts and images for Google Play
 └── tools/tv-scrcpy.bat       Connect and mirror the TV from a Windows PC
 ```
 
@@ -267,7 +276,20 @@ Lang.SetPreference("pt")                             '"auto" = device language
 - **Discovery** — parallel TCP connects to port 5555 on the local /24 subnet, mDNS PTR queries and an SSDP
   `M-SEARCH` to read the TV's `<friendlyName>`.
 
-### B4X notes
+## Colours
+
+The app uses the palette of [LoteDoc](https://github.com/abdullcadre/LoteDoc). Change it in `Theme.bas`.
+
+| Use | Light | Dark |
+|---|---|---|
+| Main button | `#DE3A1F` | `#DE3A1F` |
+| Accent text | `#CF3318` | `#FF7A45` |
+| Selected item | `#FFE9E4` | `#42322C` |
+| Background | `#F5F5FA` | `#16191D` |
+| Cards and buttons | `#FFFFFF` | `#282D33` |
+| Text | `#26262B` | `#F5F6F7` |
+
+## B4X notes
 
 - `KeyCodes` and `Power` are reserved in B4A, so the module is `TvKeys` and the key is `POWER_BUTTON`.
 - Code module constants cannot be used in `Select Case`; they are compared with `If`.
@@ -291,23 +313,29 @@ Lang.SetPreference("pt")                             '"auto" = device language
 **Security**: ADB gives full control of the TV. Only enable network debugging on networks you trust and disable it
 when you no longer need it.
 
+## Google Play
+
+The texts, images and answers for the store are in [`docs/google-play.md`](docs/google-play.md).
+
 ## Roadmap
 
 - [ ] Pairing for wireless debugging (Android 11+, 6-digit code).
 - [ ] Pairing for the official Android TV Remote protocol (port 6466).
 - [ ] Choose the download folder on the phone.
+- [ ] Google Play release.
 
 See [CHANGELOG.md](CHANGELOG.md) for the version history.
 
+## Privacy
+
+The app has no account, no ads and no server: it talks only to the TV, on the local network. The full text is in the [privacy policy](PRIVACY.md).
+
 ## Author
 
-**Abdull Cadre** — front-end and back-end developer.
-
-- GitHub: [@abdullcadre](https://github.com/abdullcadre)
-- Portfolio: [abdullcadre.github.io](https://abdullcadre.github.io)
+Developed by **Abdul Cadre Hassamo**: [abdullcadre.github.io](https://abdullcadre.github.io/).
 
 Suggestions and pull requests are welcome.
 
 ## License
 
-[MIT](LICENSE) © 2026 Abdull Cadre
+[MIT](LICENSE) © 2026 Abdul Cadre

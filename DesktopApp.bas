@@ -73,6 +73,7 @@ Sub Class_Globals
 	Private marqueePending As String
 	Private marqueeUpdateId As Int
 	Private aboutCard As B4XView
+	Private Const ABOUT_HEIGHT As Int = 524
 	Private tvChip As RemoteButton
 	Private tvChipDot, tvChipName As B4XView
 	Private sidebarOpen As Boolean = True
@@ -185,7 +186,11 @@ End Sub
 
 Private Sub BuildUI
 	Root.RemoveAllViews
+	Theme.Load
 	Root.Color = Theme.BACKGROUND
+	'the lists are new, empty ones
+	filesLoaded = False
+	appsLoaded = False
 	B4XPages.SetTitle(mPage, Tr("app_title"))
 	BuildSidebar
 	BuildNavigation
@@ -283,16 +288,24 @@ Private Sub NewTextField (EventName As String, Hint As String) As B4XView
 	Dim tf As TextField
 	tf.Initialize(EventName)
 	tf.PromptText = Hint
-	tf.Style = "-fx-background-color: #1C1C1E; -fx-text-fill: #E5E5EA; -fx-prompt-text-fill: #8E8E93; " & _
-		"-fx-background-radius: 10; -fx-border-color: #2C2C2E; -fx-border-radius: 10; -fx-font-size: 14px;"
+	tf.Style = "-fx-background-color: " & Css(Theme.SURFACE) & "; -fx-text-fill: " & Css(Theme.TEXT) & _
+		"; -fx-prompt-text-fill: " & Css(Theme.MUTED) & "; -fx-border-color: " & Css(Theme.BORDER) & _
+		"; -fx-background-radius: 10; -fx-border-radius: 10; -fx-font-size: 14px;"
 	Return tf
+End Sub
+
+'Colour for a JavaFX style, e.g. "#DE3A1F".
+Private Sub Css (Color As Int) As String
+	Return MarqueeCommand.ColorHex(Color)
 End Sub
 
 Private Sub NewListView (EventName As String, Multiple As Boolean) As ListView
 	Dim lv As ListView
 	lv.Initialize(EventName)
-	lv.Style = "-fx-background-color: #1C1C1E; -fx-control-inner-background: #1C1C1E; " & _
-		"-fx-background-radius: 12; -fx-border-color: #2C2C2E; -fx-border-radius: 12; -fx-padding: 4;"
+	lv.Style = "-fx-background-color: " & Css(Theme.SURFACE) & "; -fx-control-inner-background: " & Css(Theme.SURFACE) & _
+		"; -fx-control-inner-background-alt: " & Css(Theme.SURFACE) & "; -fx-selection-bar: " & Css(Theme.ACCENT_SOFT) & _
+		"; -fx-selection-bar-non-focused: " & Css(Theme.ACCENT_SOFT) & "; -fx-border-color: " & Css(Theme.BORDER) & _
+		"; -fx-background-radius: 12; -fx-border-radius: 12; -fx-padding: 4;"
 	If Multiple Then
 		Dim jo As JavaObject = lv
 		Dim sm As JavaObject = jo.RunMethod("getSelectionModel", Null)
@@ -406,7 +419,7 @@ Private Sub BuildSidebar
 	txtIp = NewTextField("txtIp", Tr("manual_ip_hint"))
 	sidebar.AddView(txtIp, 12, 0, SIDEBAR_WIDTH - 120, 40)
 	btnConnect = NewButton(sidebar, SIDEBAR_WIDTH - 100, 0, 88, 40, "manual", False)
-	btnConnect.SetBackground(Theme.ACCENT).SetCaption(Tr("connect"), 13, True).SetTextColor(xui.Color_White)
+	btnConnect.SetBackground(Theme.PRIMARY).SetCaption(Tr("connect"), 13, True).SetTextColor(xui.Color_White)
 	btnLanguage = NewButton(sidebar, 12, 0, SIDEBAR_WIDTH - 24, 40, "language", True)
 	btnLanguage.SetCaption(Tr("language") & ": " & Lang.LanguageName(Lang.Preference), 12, False).SetTextColor(Theme.MUTED)
 End Sub
@@ -586,7 +599,7 @@ Private Sub SelectSection (Index As Int)
 	For i = 0 To SECTION_COUNT - 1
 		sections(i).Visible = (i = Index)
 		If i = Index Then
-			navButtons(i).SetBackground(Theme.BORDER).SetTextColor(Theme.ACCENT)
+			navButtons(i).SetBackground(Theme.ACCENT_SOFT).SetTextColor(Theme.ACCENT)
 			navButtons(i).Base.GetView(1).TextColor = Theme.ACCENT
 		Else
 			navButtons(i).SetBackground(xui.Color_Transparent).SetTextColor(Theme.TEXT)
@@ -657,7 +670,7 @@ Private Sub BuildRemote (Page As B4XView)
 	txtSend = NewTextField("txtSend", Tr("keyboard_placeholder"))
 	s.AddView(txtSend, 0, 36, 300, 42)
 	btnSend = NewButton(s, 312, 36, 88, 42, "send", False)
-	btnSend.SetBackground(Theme.ACCENT).SetCaption(Tr("send"), 13, True).SetTextColor(xui.Color_White)
+	btnSend.SetBackground(Theme.PRIMARY).SetCaption(Tr("send"), 13, True).SetTextColor(xui.Color_White)
 
 	numPad = xui.CreatePanel("")
 	s.AddView(numPad, 0, 100, 260, 230)
@@ -989,8 +1002,9 @@ Private Sub BuildMarquee (Page As B4XView)
 	txtMarquee.PromptText = Tr("marquee_placeholder")
 	txtMarquee.WrapText = True
 	txtMarquee.Text = mqSettings.Text
-	txtMarquee.Style = "-fx-control-inner-background: #1C1C1E; -fx-background-color: #1C1C1E; -fx-text-fill: #E5E5EA; " & _
-		"-fx-prompt-text-fill: #8E8E93; -fx-background-radius: 12; -fx-border-color: #2C2C2E; -fx-border-radius: 12; -fx-font-size: 15px;"
+	txtMarquee.Style = "-fx-control-inner-background: " & Css(Theme.SURFACE) & "; -fx-background-color: " & Css(Theme.SURFACE) & _
+		"; -fx-text-fill: " & Css(Theme.TEXT) & "; -fx-prompt-text-fill: " & Css(Theme.MUTED) & "; -fx-border-color: " & Css(Theme.BORDER) & _
+		"; -fx-background-radius: 12; -fx-border-radius: 12; -fx-font-size: 15px;"
 	f.AddView(txtMarquee, 0, 38, 470, 92)
 
 	lblSpeed = NewLabel("", 13, True, Theme.MUTED)
@@ -1025,7 +1039,7 @@ Private Sub BuildMarquee (Page As B4XView)
 	btnOnce = NewButton(f, 241, 540, 229, 42, "mq:once", False).SetCaption(Tr("marquee_once"), 13, True)
 
 	Dim play As RemoteButton = NewButton(f, 0, 600, 110, 52, "mq:play", False)
-	play.SetBackground(Theme.ACCENT).SetIcon(0xE037, 28).SetTextColor(xui.Color_White)
+	play.SetBackground(Theme.PRIMARY).SetIcon(0xE037, 28).SetTextColor(xui.Color_White)
 	NewButton(f, 120, 600, 110, 52, "mq:pause", False).SetIcon(0xE034, 28)
 	NewButton(f, 240, 600, 110, 52, "mq:stop", False).SetIcon(0xE047, 28)
 	NewButton(f, 360, 600, 110, 52, "mq:close", False).SetCaption(Tr("marquee_close"), 12, True)
@@ -1285,45 +1299,54 @@ End Sub
 '================ About ================
 
 Private Sub BuildAbout (Page As B4XView)
+	Dim rowHeight As Int = 46
 	aboutCard = xui.CreatePanel("")
-	Page.AddView(aboutCard, 0, 0, 560, 470)
+	Page.AddView(aboutCard, 0, 0, 560, ABOUT_HEIGHT)
 	Dim c As B4XView = aboutCard
-	c.SetColorAndBorder(Theme.SURFACE, 1, Theme.BORDER, 20)
+	c.SetColorAndBorder(Theme.SURFACE, 1, Theme.BORDER, 14)
 
 	Dim logo As B4XView = xui.CreatePanel("")
-	c.AddView(logo, 28, 28, 72, 72)
-	logo.SetColorAndBorder(Theme.ACCENT, 0, 0, 36)
-	logo.AddView(NewIconLabel(0xE333, 38, xui.Color_White), 0, 0, 72, 72)
-	c.AddView(NewLabel(Tr("app_title"), 22, True, Theme.TEXT), 118, 30, 400, 32)
-	c.AddView(NewLabel(Lang.Format("about_version", Array As String(AppInfo.VERSION)), 13, False, Theme.MUTED), 118, 62, 400, 22)
-	c.AddView(NewLabel(Tr("about_description"), 14, False, Theme.TEXT), 28, 116, 504, 44)
+	c.AddView(logo, 22, 20, 48, 48)
+	logo.SetColorAndBorder(Theme.PRIMARY, 0, 0, 12)
+	logo.AddView(NewIconLabel(0xE8C7, 28, xui.Color_White), 0, 0, 48, 48)
+	c.AddView(NewLabel(Tr("app_title"), 20, True, Theme.TEXT), 86, 18, 440, 28)
+	c.AddView(NewLabel(Lang.Format("about_version", Array As String(AppInfo.VERSION)), 13, False, Theme.MUTED), 86, 46, 440, 22)
 
-	'Author
-	Dim author As B4XView = xui.CreatePanel("")
-	c.AddView(author, 28, 176, 504, 96)
-	author.SetColorAndBorder(Theme.SURFACE_DARK, 1, Theme.BORDER, 16)
-	Dim avatar As B4XView = xui.CreatePanel("")
-	author.AddView(avatar, 18, 18, 60, 60)
-	avatar.SetColorAndBorder(Theme.BORDER, 0, 0, 30)
-	Dim initials As B4XView = NewLabel(AppInfo.AUTHOR_INITIALS, 20, True, Theme.ACCENT)
-	initials.SetTextAlignment("CENTER", "CENTER")
-	avatar.AddView(initials, 0, 0, 60, 60)
-	author.AddView(NewLabel(Tr("about_author").ToUpperCase, 11, True, Theme.MUTED), 96, 14, 390, 18)
-	author.AddView(NewLabel(AppInfo.AUTHOR, 18, True, Theme.TEXT), 96, 32, 390, 28)
-	author.AddView(NewLabel(Tr("about_role"), 13, False, Theme.MUTED), 96, 60, 390, 22)
+	AddAboutRow(c, 88, rowHeight, Tr("language"), Lang.LanguageName(Lang.Preference), "language", 0xE5D5)
+	AddAboutRow(c, 88 + rowHeight, rowHeight, Tr("theme"), Tr("theme_" & Theme.Preference), "theme", 0xE5D5)
+	AddAboutRow(c, 88 + 2 * rowHeight, rowHeight, Tr("about_site"), "", "url:" & AppInfo.SitePage, 0xE89E)
+	AddAboutRow(c, 88 + 3 * rowHeight, rowHeight, Tr("about_portfolio"), "", "url:" & AppInfo.PORTFOLIO_URL, 0xE89E)
+	AddAboutRow(c, 88 + 4 * rowHeight, rowHeight, "LinkedIn", "", "url:" & AppInfo.LINKEDIN_URL, 0xE89E)
+	AddAboutRow(c, 88 + 5 * rowHeight, rowHeight, Tr("about_project"), "", "url:" & AppInfo.REPOSITORY_URL, 0xE89E)
+	AddAboutRow(c, 88 + 6 * rowHeight, rowHeight, Tr("about_privacy"), "", "url:" & AppInfo.PrivacyPage, 0xE89E)
+	AddAboutRow(c, 88 + 7 * rowHeight, rowHeight, Tr("about_report"), "", "url:" & AppInfo.ReportLink, 0xE0BE)
 
-	'Links
-	NewButton(c, 28, 292, 160, 44, "url:" & AppInfo.GITHUB_URL, False).SetCaption(Tr("about_github"), 13, True)
-	NewButton(c, 200, 292, 160, 44, "url:" & AppInfo.PORTFOLIO_URL, False).SetCaption(Tr("about_portfolio"), 13, True)
-	NewButton(c, 372, 292, 160, 44, "url:" & AppInfo.REPOSITORY_URL, False).SetCaption(Tr("about_project"), 13, True)
+	Dim noteTop As Int = 88 + 8 * rowHeight
+	AddAboutLine(c, noteTop)
+	c.AddView(NewLabel(Lang.Format("about_author", Array As String(AppInfo.AUTHOR, AppInfo.YEAR)), 13, False, Theme.MUTED), 22, noteTop + 10, 516, 20)
+	c.AddView(NewLabel(Tr("about_local"), 13, False, Theme.MUTED), 22, noteTop + 32, 516, 20)
+End Sub
 
-	c.AddView(NewLabel(Tr("about_features"), 12, False, Theme.MUTED), 28, 352, 504, 60)
-	c.AddView(NewLabel(Lang.Format("about_footer", Array As String(AppInfo.YEAR, AppInfo.AUTHOR, AppInfo.LICENSE)), 12, False, Theme.MUTED), 28, 420, 504, 30)
+Private Sub AddAboutLine (Card As B4XView, Top As Int)
+	Dim separator As B4XView = xui.CreatePanel("")
+	Card.AddView(separator, 1, Top, 558, 1)
+	separator.Color = Theme.BORDER
+End Sub
+
+'One line of the card: text, value on the right and icon. The whole line can be clicked.
+Private Sub AddAboutRow (Card As B4XView, Top As Int, Height As Int, Text As String, Value As String, Action As String, Icon As Int)
+	AddAboutLine(Card, Top)
+	Dim row As RemoteButton = NewButton(Card, 6, Top + 3, 548, Height - 5, Action, True)
+	row.Base.AddView(NewLabel(Text, 14, False, Theme.TEXT), 16, 0, 270, Height - 5)
+	Dim current As B4XView = NewLabel(Value, 13, False, Theme.MUTED)
+	current.SetTextAlignment("CENTER", "RIGHT")
+	row.Base.AddView(current, 290, 0, 206, Height - 5)
+	row.Base.AddView(NewIconLabel(Icon, 18, Theme.MUTED), 504, 0, 32, Height - 5)
 End Sub
 
 Private Sub LayoutAbout (Width As Int, Height As Int)
-	Dim s As Float = Min(1, (Height - 16) / 470)
-	aboutCard.SetLayoutAnimated(0, (Width - 560) / 2, (Height - 470) / 2, 560, 470)
+	Dim s As Float = Min(1, (Height - 16) / ABOUT_HEIGHT)
+	aboutCard.SetLayoutAnimated(0, (Width - 560) / 2, (Height - ABOUT_HEIGHT) / 2, 560, ABOUT_HEIGHT)
 	SetScale(aboutCard, s)
 End Sub
 
@@ -1363,7 +1386,7 @@ Private Sub BuildFiles (Page As B4XView)
 	filesMiddle = xui.CreatePanel("")
 	Page.AddView(filesMiddle, 0, 0, 120, 120)
 	Dim toTv As RemoteButton = NewButton(filesMiddle, 0, 0, 120, 48, "files:totv", False)
-	toTv.SetBackground(Theme.ACCENT).SetCaption(Tr("files_to_tv") & "  " & Chr(0x203A), 12, True).SetTextColor(xui.Color_White)
+	toTv.SetBackground(Theme.PRIMARY).SetCaption(Tr("files_to_tv") & "  " & Chr(0x203A), 12, True).SetTextColor(xui.Color_White)
 	NewButton(filesMiddle, 0, 64, 120, 48, "files:topc", False).SetCaption(Chr(0x2039) & "  " & Tr("files_to_pc"), 12, True)
 
 	lblDropHint = NewLabel(Tr("files_drop_hint") & " · " & Lang.Format("files_upload_target", Array As String(tvPath)), 12, False, Theme.MUTED)
@@ -1714,7 +1737,7 @@ Private Sub BuildApps (Page As B4XView)
 	NewButton(appsToolbar, 210, 2, 44, 36, "apps:refresh", False).SetIcon(0xE5D5, 20)
 	btnSystemApps = NewButton(appsToolbar, 262, 2, 160, 36, "apps:system", False).SetCaption(Tr("apps_show_system"), 13, True)
 	Dim install As RemoteButton = NewButton(appsToolbar, 430, 2, 150, 36, "apps:install", False)
-	install.SetBackground(Theme.ACCENT).SetCaption(Tr("apps_install"), 13, True).SetTextColor(xui.Color_White)
+	install.SetBackground(Theme.PRIMARY).SetCaption(Tr("apps_install"), 13, True).SetTextColor(xui.Color_White)
 
 	lvApps = NewListView("lvApps", False)
 	Page.AddView(lvApps, 16, 52, 100, 100)
@@ -1820,13 +1843,13 @@ Private Sub BuildTools (Page As B4XView)
 	btnScreenOff = NewButton(mirrorCard, 158, 100, 190, 38, "tools:screenoff", False).SetCaption(Tr("tools_screen_off"), 13, True)
 	btnOnTop = NewButton(mirrorCard, 358, 100, 170, 38, "tools:ontop", False).SetCaption(Tr("tools_on_top"), 13, True)
 	Dim mirror As RemoteButton = NewButton(mirrorCard, 538, 100, 170, 38, "tools:mirror", False)
-	mirror.SetBackground(Theme.ACCENT).SetCaption(Tr("tools_open_mirror"), 13, True).SetTextColor(xui.Color_White)
+	mirror.SetBackground(Theme.PRIMARY).SetCaption(Tr("tools_open_mirror"), 13, True).SetTextColor(xui.Color_White)
 
 	'--- screenshot
 	shotCard = AddCard(Page)
 	shotCard.AddView(NewLabel(Tr("tools_screenshot"), 16, True, Theme.TEXT), 18, 12, 300, 28)
 	Dim shot As RemoteButton = NewButton(shotCard, 18, 48, 170, 38, "tools:screenshot", False)
-	shot.SetBackground(Theme.ACCENT).SetCaption(Tr("tools_take_screenshot"), 13, True).SetTextColor(xui.Color_White)
+	shot.SetBackground(Theme.PRIMARY).SetCaption(Tr("tools_take_screenshot"), 13, True).SetTextColor(xui.Color_White)
 	NewButton(shotCard, 196, 48, 140, 38, "tools:shotfolder", False).SetCaption(Tr("tools_open_folder"), 13, True)
 	Dim iv As ImageView
 	iv.Initialize("")
@@ -1838,7 +1861,7 @@ Private Sub BuildTools (Page As B4XView)
 	recordCard = AddCard(Page)
 	recordCard.AddView(NewLabel(Tr("tools_record"), 16, True, Theme.TEXT), 18, 12, 300, 28)
 	btnRecord = NewButton(recordCard, 18, 48, 190, 38, "tools:record", False)
-	btnRecord.SetBackground(Theme.RED).SetCaption(Tr("tools_record_start"), 13, True).SetTextColor(xui.Color_White)
+	btnRecord.SetBackground(Theme.PRIMARY).SetCaption(Tr("tools_record_start"), 13, True).SetTextColor(xui.Color_White)
 	NewButton(recordCard, 216, 48, 140, 38, "tools:recordfolder", False).SetCaption(Tr("tools_open_folder"), 13, True)
 	lblRecordStatus = NewLabel("", 12, False, Theme.MUTED)
 	recordCard.AddView(lblRecordStatus, 18, 96, 300, 60)
@@ -1873,7 +1896,7 @@ End Sub
 
 Private Sub SetToggle (Button As RemoteButton, IsOn As Boolean)
 	If IsOn Then
-		Button.SetBackground(Theme.BORDER).SetTextColor(Theme.ACCENT)
+		Button.SetBackground(Theme.ACCENT_SOFT).SetTextColor(Theme.ACCENT)
 	Else
 		Button.SetBackground(Theme.SURFACE).SetTextColor(Theme.TEXT)
 	End If
@@ -2031,6 +2054,9 @@ Private Sub Key_Click (Button As RemoteButton)
 			ConnectManual
 		Case "language"
 			Lang.SetPreference(Lang.NextPreference)
+			BuildUI
+		Case "theme"
+			Theme.UseNext
 			BuildUI
 		Case "pc"
 			Select arg
