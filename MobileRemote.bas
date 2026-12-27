@@ -1779,7 +1779,7 @@ End Sub
 Private Sub Tv_Connected
 	isConnecting = False
 	TvStore.SaveLast(currentTv)
-	lblStatus.Text = Lang.Format("connected_to", Array As String(currentTv.Ip))
+	lblStatus.Text = "" 'the name of the TV and the green dot at the top already say it
 	picker.Visible = False
 	UpdateConnectionUI
 	If currentTab = TAB_MIRROR Then RequestFrame
