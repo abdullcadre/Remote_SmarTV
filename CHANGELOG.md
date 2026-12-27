@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.1] - 2026-12-27
+
+### Fixed
+- The remote was too small on phones whose screen density is not a whole number, with empty space above and below.
+- "prime video" was cut when the phone used a larger font. The text of the remote now grows up to 15%.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added

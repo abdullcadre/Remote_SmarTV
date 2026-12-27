@@ -26,7 +26,9 @@ Sub Class_Globals
 	Private multicastLock As Object
 
 	'Layout
-	Private scale As Float 'remote design is 360 x 700 dip, scaled to fit
+	'The remote design is 360 x 700 units, scaled to fit the page
+	Private unit As Float 'pixels of one unit of the design
+	Private textScale As Float 'multiplies the text and icon sizes of the design
 	Private insetTop, insetBottom, navHeight, pageHeight As Int
 
 	'Connection
@@ -171,7 +173,10 @@ Private Sub BuildUI
 	B4XPages.SetTitle(mPage, Tr("app_title"))
 	navHeight = 76dip
 	pageHeight = Root.Height - insetTop - insetBottom - navHeight
-	scale = Min(Root.Width / 360dip, pageHeight / 700dip)
+	'Not with 1dip: it is a whole number of pixels, so 1.75 would become 1 and the remote would be too small
+	unit = Min(Root.Width / 360, pageHeight / 700)
+	Dim textUnit As Float = native.RunMethod("textUnit", Array(Root))
+	textScale = unit / textUnit
 	For i = 0 To TAB_COUNT - 1
 		pages(i) = xui.CreatePanel("")
 		Root.AddView(pages(i), 0, insetTop, Root.Width, pageHeight)
@@ -197,7 +202,7 @@ End Sub
 
 'Converts a remote design value (dip on a 360 wide screen) to pixels.
 Private Sub S (Value As Float) As Int
-	Return Value * 1dip * scale
+	Return Value * unit
 End Sub
 
 'Creates a RemoteButton in pixels. All buttons raise Key_Click.
@@ -289,7 +294,7 @@ Private Sub BuildRemote (Page As B4XView)
 	native.RunMethod("cornerGlow", Array(Page, Theme.PRIMARY, Theme.Dark))
 	Dim p As B4XView = xui.CreatePanel("")
 	Page.AddView(p, (Page.Width - S(360)) / 2, (Page.Height - S(700)) / 2, S(360), S(700))
-	Dim icon As Float = 26 * scale
+	Dim icon As Float = 26 * textScale
 
 	'--- Top bar: power, connected TV, TV screen
 	btnPower = AddKey(p, 16, 16, 56, 56, KeyAction(TvKeys.POWER_BUTTON), False).SetIcon(0xE8AC, icon)
@@ -297,9 +302,9 @@ Private Sub BuildRemote (Page As B4XView)
 	Dim chip As RemoteButton = AddKey(p, 84, 16, 192, 56, "picker", False)
 	chipDot = xui.CreatePanel("")
 	chip.Base.AddView(chipDot, S(18), (chip.Base.Height - S(10)) / 2, S(10), S(10))
-	chipName = NewLeftLabel("", 14 * scale, True, Theme.TEXT)
+	chipName = NewLeftLabel("", 14 * textScale, True, Theme.TEXT)
 	chip.Base.AddView(chipName, S(36), 0, chip.Base.Width - S(64), chip.Base.Height)
-	chip.Base.AddView(NewIconLabel(0xE5CF, 20 * scale, Theme.MUTED), chip.Base.Width - S(34), 0, S(24), chip.Base.Height)
+	chip.Base.AddView(NewIconLabel(0xE5CF, 20 * textScale, Theme.MUTED), chip.Base.Width - S(34), 0, S(24), chip.Base.Height)
 
 	AddKey(p, 288, 16, 56, 56, "tab:" & TAB_MIRROR, False).SetIcon(0xE307, icon)
 
@@ -308,23 +313,23 @@ Private Sub BuildRemote (Page As B4XView)
 	p.AddView(area, 0, S(88), S(360), S(260))
 	AddArt(area, False)
 	ringArt = AddArt(area, True)
-	AddKey(area, 26, 38, 44, 44, KeyAction(TvKeys.VOLUME_UP), True).SetIcon(0xE145, 22 * scale)
-	btnMute = AddKey(area, 8, 100, 44, 44, KeyAction(TvKeys.VOLUME_MUTE), True).SetIcon(0xE050, 22 * scale)
-	lblVolume = NewLabel("", 11 * scale, True, Theme.MUTED)
+	AddKey(area, 26, 38, 44, 44, KeyAction(TvKeys.VOLUME_UP), True).SetIcon(0xE145, 22 * textScale)
+	btnMute = AddKey(area, 8, 100, 44, 44, KeyAction(TvKeys.VOLUME_MUTE), True).SetIcon(0xE050, 22 * textScale)
+	lblVolume = NewLabel("", 11 * textScale, True, Theme.MUTED)
 	area.AddView(lblVolume, S(8), S(140), S(44), S(18))
-	AddKey(area, 26, 178, 44, 44, KeyAction(TvKeys.VOLUME_DOWN), True).SetIcon(0xE15B, 22 * scale)
-	AddKey(area, 290, 38, 44, 44, KeyAction(TvKeys.CHANNEL_UP), True).SetIcon(0xE316, 24 * scale)
-	area.AddView(NewLabel(Tr("ch"), 13 * scale, True, Theme.MUTED), S(308), S(108), S(44), S(44))
-	AddKey(area, 290, 178, 44, 44, KeyAction(TvKeys.CHANNEL_DOWN), True).SetIcon(0xE313, 24 * scale)
+	AddKey(area, 26, 178, 44, 44, KeyAction(TvKeys.VOLUME_DOWN), True).SetIcon(0xE15B, 22 * textScale)
+	AddKey(area, 290, 38, 44, 44, KeyAction(TvKeys.CHANNEL_UP), True).SetIcon(0xE316, 24 * textScale)
+	area.AddView(NewLabel(Tr("ch"), 13 * textScale, True, Theme.MUTED), S(308), S(108), S(44), S(44))
+	AddKey(area, 290, 178, 44, 44, KeyAction(TvKeys.CHANNEL_DOWN), True).SetIcon(0xE313, 24 * textScale)
 
 	'--- D-pad inside the ring of light
 	dpadPanel = xui.CreatePanel("")
 	area.AddView(dpadPanel, S(74), 0, S(212), S(260))
-	AddKey(dpadPanel, 74, 32, 64, 50, KeyAction(TvKeys.DPAD_UP), True).SetIcon(0xE316, 30 * scale)
-	AddKey(dpadPanel, 74, 178, 64, 50, KeyAction(TvKeys.DPAD_DOWN), True).SetIcon(0xE313, 30 * scale)
-	AddKey(dpadPanel, 8, 98, 50, 64, KeyAction(TvKeys.DPAD_LEFT), True).SetIcon(0xE314, 30 * scale)
-	AddKey(dpadPanel, 154, 98, 50, 64, KeyAction(TvKeys.DPAD_RIGHT), True).SetIcon(0xE315, 30 * scale)
-	AddKey(dpadPanel, 66, 90, 80, 80, KeyAction(TvKeys.DPAD_CENTER), True).SetCaption("OK", 22 * scale, True).SetBackground(Theme.PRIMARY).SetTextColor(xui.Color_White)
+	AddKey(dpadPanel, 74, 32, 64, 50, KeyAction(TvKeys.DPAD_UP), True).SetIcon(0xE316, 30 * textScale)
+	AddKey(dpadPanel, 74, 178, 64, 50, KeyAction(TvKeys.DPAD_DOWN), True).SetIcon(0xE313, 30 * textScale)
+	AddKey(dpadPanel, 8, 98, 50, 64, KeyAction(TvKeys.DPAD_LEFT), True).SetIcon(0xE314, 30 * textScale)
+	AddKey(dpadPanel, 154, 98, 50, 64, KeyAction(TvKeys.DPAD_RIGHT), True).SetIcon(0xE315, 30 * textScale)
+	AddKey(dpadPanel, 66, 90, 80, 80, KeyAction(TvKeys.DPAD_CENTER), True).SetCaption("OK", 22 * textScale, True).SetBackground(Theme.PRIMARY).SetTextColor(xui.Color_White)
 
 	'--- Numeric keypad (takes the place of the D-pad)
 	numPadPanel = xui.CreatePanel("")
@@ -336,13 +341,13 @@ Private Sub BuildRemote (Page As B4XView)
 	For i = 0 To 11
 		Dim col As Int = i Mod 3
 		Dim row As Int = Floor(i / 3)
-		AddKey(numPadPanel, 4 + col * 66, 12 + row * 61, 60, 53, KeyAction(codes(i)), False).SetCaption(labels(i), 18 * scale, True)
+		AddKey(numPadPanel, 4 + col * 66, 12 + row * 61, 60, 53, KeyAction(codes(i)), False).SetCaption(labels(i), 18 * textScale, True)
 	Next
 
 	'--- Back, home, exit
 	AddKey(p, 50, 372, 64, 64, KeyAction(TvKeys.BACK), False).SetIcon(0xE166, icon)
 	AddKey(p, 148, 372, 64, 64, KeyAction(TvKeys.HOME), False).SetIcon(0xE88A, icon)
-	AddKey(p, 246, 372, 64, 64, KeyAction(TvKeys.ESCAPE), False).SetCaption("EXIT", 12 * scale, True)
+	AddKey(p, 246, 372, 64, 64, KeyAction(TvKeys.ESCAPE), False).SetCaption("EXIT", 12 * textScale, True)
 
 	'--- Source, playback, channel list
 	AddKey(p, 16, 454, 56, 56, KeyAction(TvKeys.TV_INPUT), False).SetIcon(0xE890, icon)
@@ -355,15 +360,15 @@ Private Sub BuildRemote (Page As B4XView)
 	'--- Numbers, phone keyboard, settings of the TV
 	btnMode = AddKey(p, 16, 528, 104, 48, "mode", False)
 	AddKey(p, 128, 528, 104, 48, "tab:" & TAB_KEYBOARD, False).SetIcon(0xE312, icon)
-	AddKey(p, 240, 528, 104, 48, KeyAction(TvKeys.SETTINGS), False).SetCaption("SETUP", 12 * scale, True)
+	AddKey(p, 240, 528, 104, 48, KeyAction(TvKeys.SETTINGS), False).SetCaption("SETUP", 12 * textScale, True)
 
 	'--- App shortcuts
-	AddKey(p, 16, 594, 104, 48, "app:" & PKG_YOUTUBE, False).SetCaption("YouTube", 14 * scale, True).SetTextColor(Theme.YOUTUBE)
-	AddKey(p, 128, 594, 104, 48, "app:" & PKG_NETFLIX, False).SetCaption("NETFLIX", 14 * scale, True).SetTextColor(Theme.NETFLIX)
-	AddKey(p, 240, 594, 104, 48, "app:" & PKG_PRIME, False).SetCaption("prime video", 14 * scale, True).SetTextColor(Theme.PRIME_VIDEO)
+	AddKey(p, 16, 594, 104, 48, "app:" & PKG_YOUTUBE, False).SetCaption("YouTube", 14 * textScale, True).SetTextColor(Theme.YOUTUBE)
+	AddKey(p, 128, 594, 104, 48, "app:" & PKG_NETFLIX, False).SetCaption("NETFLIX", 14 * textScale, True).SetTextColor(Theme.NETFLIX)
+	AddKey(p, 240, 594, 104, 48, "app:" & PKG_PRIME, False).SetCaption("prime video", 14 * textScale, True).SetTextColor(Theme.PRIME_VIDEO)
 
 	'--- Status line
-	lblStatus = NewLabel("", 12 * scale, False, Theme.MUTED)
+	lblStatus = NewLabel("", 12 * textScale, False, Theme.MUTED)
 	p.AddView(lblStatus, S(16), S(654), S(328), S(30))
 End Sub
 
@@ -374,7 +379,6 @@ Private Sub AddArt (Parent As B4XView, IsRing As Boolean) As B4XView
 	Dim picture As B4XView = iv
 	Dim w As Int = S(360)
 	Dim h As Int = S(260)
-	Dim unit As Float = 1dip * scale
 	Parent.AddView(picture, 0, 0, w, h)
 	Try
 		Dim art As B4XBitmap = native.RunMethod("remoteArt", Array(w, h, unit, IsRing, Theme.PRIMARY, Theme.SURFACE, Theme.BORDER))
@@ -391,7 +395,7 @@ Private Sub SetNumericMode (Numeric As Boolean)
 	dpadPanel.Visible = Not(Numeric)
 	ringArt.Visible = Not(Numeric)
 	numPadPanel.Visible = Numeric
-	If Numeric Then btnMode.SetIcon(0xE30F, 24 * scale) Else btnMode.SetCaption("123", 14 * scale, True)
+	If Numeric Then btnMode.SetIcon(0xE30F, 24 * textScale) Else btnMode.SetCaption("123", 14 * textScale, True)
 End Sub
 
 '================ Mouse (touchpad) ================
@@ -1435,26 +1439,26 @@ Private Sub BuildPicker
 	Dim card As B4XView = xui.CreatePanel("")
 	picker.AddView(card, (Root.Width - S(360)) / 2, insetTop + (pageHeight - S(700)) / 2, S(360), S(700))
 
-	Dim title As B4XView = NewLabel(Tr("picker_title"), 22 * scale, True, Theme.TEXT)
+	Dim title As B4XView = NewLabel(Tr("picker_title"), 22 * textScale, True, Theme.TEXT)
 	title.SetTextAlignment("CENTER", "LEFT")
 	card.AddView(title, S(16), S(30), S(328), S(44))
 
-	lblPicker = NewLabel("", 13 * scale, False, Theme.MUTED)
+	lblPicker = NewLabel("", 13 * textScale, False, Theme.MUTED)
 	lblPicker.SetTextAlignment("CENTER", "LEFT")
 	card.AddView(lblPicker, S(16), S(74), S(328), S(40))
 
 	pickerRows = xui.CreatePanel("")
 	card.AddView(pickerRows, S(16), S(120), S(328), S(360))
 
-	AddKey(card, 16, 486, 328, 52, "picker:scan", False).SetCaption(Tr("scan_again"), 14 * scale, True)
+	AddKey(card, 16, 486, 328, 52, "picker:scan", False).SetCaption(Tr("scan_again"), 14 * textScale, True)
 
 	txtManualIp = NewTextField("", Tr("manual_ip_hint"))
 	card.AddView(txtManualIp, S(16), S(552), S(220), S(52))
-	AddKey(card, 244, 552, 100, 52, "picker:manual", False).SetBackground(Theme.PRIMARY).SetCaption(Tr("connect"), 14 * scale, True).SetTextColor(xui.Color_White)
+	AddKey(card, 244, 552, 100, 52, "picker:manual", False).SetBackground(Theme.PRIMARY).SetCaption(Tr("connect"), 14 * textScale, True).SetTextColor(xui.Color_White)
 
 	'Settings (language and theme) and close
-	AddKey(card, 16, 618, 220, 48, "settings", False).SetCaption(Tr("tab_settings"), 13 * scale, True)
-	AddKey(card, 244, 618, 100, 48, "picker:close", True).SetCaption(Tr("close"), 13 * scale, True)
+	AddKey(card, 16, 618, 220, 48, "settings", False).SetCaption(Tr("tab_settings"), 13 * textScale, True)
+	AddKey(card, 244, 618, 100, 48, "picker:close", True).SetCaption(Tr("close"), 13 * textScale, True)
 
 	For i = 0 To devices.Size - 1
 		AddDeviceRow(devices.Get(i), i)
@@ -1502,8 +1506,8 @@ Private Sub AddDeviceRow (Device As TvDevice, Index As Int)
 	Dim supported As Boolean = discovery.HasService(Device, discovery.SERVICE_ADB)
 	Dim iconColor As Int = Theme.TEXT
 	If supported = False Then iconColor = Theme.MUTED
-	row.Base.AddView(NewIconLabel(0xE333, 26 * scale, iconColor), S(8), 0, S(48), row.Base.Height)
-	Dim info As B4XView = NewLabel(Device.Name & CRLF & Device.Ip & "  ·  " & ServicesText(Device), 13 * scale, True, iconColor)
+	row.Base.AddView(NewIconLabel(0xE333, 26 * textScale, iconColor), S(8), 0, S(48), row.Base.Height)
+	Dim info As B4XView = NewLabel(Device.Name & CRLF & Device.Ip & "  ·  " & ServicesText(Device), 13 * textScale, True, iconColor)
 	info.SetTextAlignment("CENTER", "LEFT")
 	row.Base.AddView(info, S(60), 0, row.Base.Width - S(70), row.Base.Height)
 	If Device.Ip = currentTv.Ip Then row.SetBackground(Theme.ACCENT_SOFT)
@@ -1708,15 +1712,15 @@ End Sub
 Private Sub UpdateStateIcons
 	If btnMute.IsInitialized = False Then Return
 	If tvState.Muted = 1 Then
-		btnMute.SetIcon(0xE04F, 22 * scale).SetTextColor(Theme.RED) 'volume_off
+		btnMute.SetIcon(0xE04F, 22 * textScale).SetTextColor(Theme.RED) 'volume_off
 	Else
-		btnMute.SetIcon(0xE050, 22 * scale).SetTextColor(Theme.TEXT) 'volume_up
+		btnMute.SetIcon(0xE050, 22 * textScale).SetTextColor(Theme.TEXT) 'volume_up
 	End If
 
 	If tvState.Playing = 1 Then
-		btnPlay.SetIcon(0xE034, 26 * scale) 'pause: something is playing
+		btnPlay.SetIcon(0xE034, 26 * textScale) 'pause: something is playing
 	Else
-		btnPlay.SetIcon(0xE037, 26 * scale) 'play_arrow: paused / stopped
+		btnPlay.SetIcon(0xE037, 26 * textScale) 'play_arrow: paused / stopped
 	End If
 
 	If tvState.Volume < 0 Then
@@ -1878,6 +1882,14 @@ public static String[] ownApkPaths(Context ctx) {
 	all[0] = info.sourceDir;
 	for (int i = 0; i < count; i++) all[i + 1] = splits[i];
 	return all;
+}
+
+// Pixels of one unit of text size. It follows the font size chosen in the phone, up to 15% larger:
+// the buttons of the remote have a fixed size and larger text would not fit in them.
+public static float textUnit(android.view.View v) {
+	android.util.DisplayMetrics m = v.getResources().getDisplayMetrics();
+	float sp = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14f, m) / 14f;
+	return Math.max(sp / 1.15f, Math.min(sp, m.density));
 }
 
 // Light in the top right corner of the remote.

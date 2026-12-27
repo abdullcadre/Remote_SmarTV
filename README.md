@@ -17,7 +17,7 @@ Smart TV Remote controls Android TVs over Wi-Fi, from the phone (Android) or fro
 
 It is written in [B4X](https://www.b4x.com) and talks to the TV with ADB over the network (port 5555), so it also works with TVs that have no official remote app. The protocol, the authentication, the file transfer and the discovery are small, reusable modules, without external libraries.
 
-> **Project status: version 1.4.0.** The Android app is on [Google Play](https://play.google.com/store/apps/details?id=com.abdullcadre.smarttvremote). To build it, or the desktop app, see [Getting started](#getting-started).
+> **Project status: version 1.4.1.** The Android app is on [Google Play](https://play.google.com/store/apps/details?id=com.abdullcadre.smarttvremote). To build it, or the desktop app, see [Getting started](#getting-started).
 
 ## Contents
 
